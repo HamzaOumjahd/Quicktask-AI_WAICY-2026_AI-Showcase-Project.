@@ -1,0 +1,2563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickTask AI — Cognitive Task Decomposer &amp; Timetable</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      margin: 0;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .slot-drop-active {
+      outline: 2px dashed #2563EB !important;
+      outline-offset: -2px;
+      background-color: #EFF6FF !important;
+    }
+    input[type="range"].hue-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        hsl(0, 78%, 52%),
+        hsl(60, 78%, 52%),
+        hsl(120, 78%, 52%),
+        hsl(180, 78%, 52%),
+        hsl(240, 78%, 52%),
+        hsl(300, 78%, 52%),
+        hsl(360, 78%, 52%)
+      );
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].hue-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #0F172A;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    .task-text-wrap {
+      white-space: normal !important;
+      word-wrap: break-word !important;
+      overflow-wrap: break-word !important;
+      word-break: break-word !important;
+      line-height: 1.25;
+    }
+    .school-merge-seam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 16px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .school-merge-seam::before {
+      content: '';
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      height: 2px;
+      background-color: transparent;
+      transition: background-color 0.15s ease;
+    }
+    .school-merge-seam:hover::before {
+      background-color: #2563EB;
+    }
+    .school-merge-pill {
+      opacity: 0;
+      transform: scale(0.9);
+      transition: all 0.15s ease;
+      position: relative;
+      z-index: 2;
+    }
+    .school-merge-seam:hover .school-merge-pill {
+      opacity: 1;
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:h-screen lg:overflow-hidden bg-slate-50 text-slate-900">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg transition-all">
+    <span id="toastText">Saved</span>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+        Q
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">QuickTask AI</h1>
+          <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+            WAICY 2026 Showcase
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 hidden sm:block">Multinomial Naive Bayes perception, Q-learning scheduling &amp; episodic memory graph</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button id="headerProgressBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 transition cursor-pointer" title="Progress & Task Completion">
+        <span>📊</span> Progress
+      </button>
+
+      <button id="headerMemoryWebBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-800 transition cursor-pointer" title="Open Section 4: Episodic Memory Web">
+        <span>🕸️</span> Memory Web
+      </button>
+
+      <button id="headerStatsBtn" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer">
+        <span id="headerCompletionPct" class="text-blue-600 font-extrabold">0%</span> Done
+      </button>
+
+      <div class="hidden xl:flex items-center gap-3 text-xs font-medium text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Crucial</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Important</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Low Load</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Left Sidebar -->
+    <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 lg:h-full">
+
+      <!-- Primary Actions -->
+      <div class="p-4 border-b border-slate-200 space-y-2.5 shrink-0">
+        <button
+          id="openWizardBtn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span class="text-base leading-none">+</span> New Task (AI Slicer)
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="aiScheduleBtn"
+            type="button"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>✨</span> AI Smart Schedule
+          </button>
+          <button
+            id="undoAiBtn"
+            type="button"
+            class="hidden py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs transition cursor-pointer shrink-0"
+            title="Revert last AI placement"
+          >
+            Undo AI
+          </button>
+        </div>
+
+        <!-- AI Reasoning Summary Banner -->
+        <div id="aiBanner" class="hidden rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs text-blue-950 space-y-1">
+          <div class="flex items-center justify-between font-bold text-blue-800">
+            <span>🧠 AI Placement Summary</span>
+            <button id="closeAiBannerBtn" type="button" class="text-blue-500 hover:text-blue-800 text-sm leading-none px-1 cursor-pointer">&times;</button>
+          </div>
+          <p id="aiBannerText" class="leading-relaxed text-blue-900"></p>
+        </div>
+      </div>
+
+      <!-- Ready Tasks Header -->
+      <div class="px-4 pt-3 pb-2 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Ready Tasks</h2>
+          <span id="readyCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0</span>
+        </div>
+        <button
+          id="clearReadyBtn"
+          type="button"
+          class="text-xs text-slate-400 hover:text-rose-600 font-medium transition cursor-pointer"
+        >
+          Clear All
+        </button>
+      </div>
+
+      <!-- Scrollable Ready Tasks Queue -->
+      <div
+        id="readyTasksList"
+        class="flex-1 min-h-[180px] max-h-[340px] lg:max-h-none overflow-y-auto px-4 pb-4 flex flex-col gap-2.5"
+      >
+        <!-- Task cards injected via JS -->
+      </div>
+
+      <!-- Sidebar Footer Utilities -->
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50/70 grid grid-cols-2 gap-2 shrink-0">
+        <button
+          id="openSettingsBtn"
+          type="button"
+          class="py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+        >
+          <span>⚙️</span> Profile &amp; School
+        </button>
+        <button
+          id="exportPngBtn"
+          type="button"
+          class="py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+        >
+          <span>📸</span> Export PNG
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Timetable Grid Area (Starts Completely Empty) -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 overflow-auto p-3 sm:p-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto flex-1 flex flex-col min-w-[840px]">
+        <!-- Day Headers -->
+        <div id="gridHeader" class="grid grid-cols-[68px_repeat(7,minmax(115px,1fr))] border-b border-slate-200 bg-slate-50 sticky top-0 z-10 shrink-0">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Hourly Rows (07:00 - 23:00) -->
+        <div id="gridBody" class="divide-y divide-slate-100 flex-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Bottom Quick Helper Bar -->
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+        <span>💡 Drag tasks into open slots, click <strong>✓</strong> to train Q-weights, double-click slots for School Blocks, or hover between vertically adjacent school hours to <strong>+ Merge</strong>.</span>
+        <button id="clearTimetableBtn" type="button" class="text-slate-500 hover:text-rose-600 font-medium underline cursor-pointer">
+          Reset Timetable Slots
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: 4-TAB SETTINGS, SCHOOL SETUP, PROGRESS & MEMORY WEB         -->
+  <!-- ===================================================================== -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Cognitive Profile, School Setup &amp; Transparent AI</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Configure your 6 core subjects, custom subjects, school blocks, progress tracking, and Episodic Memory Web.</p>
+        </div>
+        <button id="closeSettingsX" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xl cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Modal Tabs (4 Clean Sections) -->
+      <div class="px-6 pt-3 border-b border-slate-200 flex gap-5 overflow-x-auto bg-slate-50/70 shrink-0">
+        <button id="tabProfileBtn" type="button" class="pb-2.5 text-sm font-bold border-b-2 border-blue-600 text-blue-600 cursor-pointer whitespace-nowrap">
+          1. Cognitive Profile
+        </button>
+        <button id="tabSchoolBtn" type="button" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">
+          2. School Hours Setup
+        </button>
+        <button id="tabProgressBtn" type="button" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">
+          3. Progress &amp; Task Completion
+        </button>
+        <button id="tabMemoryWebBtn" type="button" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap">
+          4. Episodic Memory Web 🕸️
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-6 flex-1">
+
+        <!-- TAB 1: COGNITIVE PROFILE (WITH CUSTOM SUBJECTS SUPPORT) -->
+        <div id="panelProfile" class="space-y-6">
+          <div class="space-y-2">
+            <label class="block text-sm font-bold text-slate-800">
+              A. When is your Peak Focus Window for Crucial tasks?
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="peakWindowGroup">
+              <button type="button" data-value="early" class="profile-opt-peak p-3 rounded-xl border text-left transition cursor-pointer">
+                <div class="font-bold text-sm">🌅 Early Bird</div>
+                <div class="text-xs opacity-75 mt-0.5">07:00 – 11:00</div>
+              </button>
+              <button type="button" data-value="afternoon" class="profile-opt-peak p-3 rounded-xl border text-left transition cursor-pointer">
+                <div class="font-bold text-sm">☀️ Afternoon</div>
+                <div class="text-xs opacity-75 mt-0.5">12:00 – 17:00</div>
+              </button>
+              <button type="button" data-value="night" class="profile-opt-peak p-3 rounded-xl border text-left transition cursor-pointer">
+                <div class="font-bold text-sm">🌙 Night Owl</div>
+                <div class="text-xs opacity-75 mt-0.5">18:00 – 23:00</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-sm font-bold text-slate-800">
+              B. Weekly Pacing Style
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="pacingGroup">
+              <button type="button" data-value="spread" class="profile-opt-pacing p-3 rounded-xl border text-left transition cursor-pointer">
+                <div class="font-bold text-sm">⚖️ Spread Evenly Across Days</div>
+                <div class="text-xs opacity-75 mt-0.5">Balance cognitive load across the week</div>
+              </button>
+              <button type="button" data-value="batch" class="profile-opt-pacing p-3 rounded-xl border text-left transition cursor-pointer">
+                <div class="font-bold text-sm">🎯 Batch Deep-Focus Blocks</div>
+                <div class="text-xs opacity-75 mt-0.5">Group related slices onto fewer days</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Custom Subjects Manager -->
+          <div class="space-y-3 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="block text-sm font-bold text-slate-800">Custom Subjects Manager</label>
+                <p class="text-xs text-slate-500 mt-0.5">Add your own custom school subjects to integrate into your timetable and cognitive profile.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="newCustomSubjectInput" type="text" placeholder="e.g., Robotics, Latin, AP Economics..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:border-blue-600 outline-none" />
+              <button id="addCustomSubjectBtn" type="button" class="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                + Add Subject
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-2 border-t border-slate-200">
+            <div>
+              <label class="block text-sm font-bold text-slate-800">
+                C. Subject Cognitive Load Weights
+              </label>
+              <p class="text-xs text-slate-500 mt-0.5">Set your personal cognitive load priority for core and custom academic domains.</p>
+            </div>
+            <div id="subjectTaxonomyList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Populated with core and custom subjects via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: SIMPLE SCHOOL HOURS SETUP -->
+        <div id="panelSchool" class="hidden space-y-5">
+          <div class="bg-blue-50/70 p-4 rounded-2xl border border-blue-200 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">🏫</span>
+              <div>
+                <h3 class="text-sm font-extrabold text-blue-950">Simple School Hours Setup</h3>
+                <p class="text-xs text-blue-800">Pick a day, start/end hour, and label (defaults to "School Block" or any core/custom subject). Hovering between vertically adjacent school hours on the timetable displays a <strong>+ Merge</strong> pill.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Day</label>
+                <select id="schoolDaySelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-blue-600 outline-none">
+                  <option value="Mon">Monday</option>
+                  <option value="Tue">Tuesday</option>
+                  <option value="Wed">Wednesday</option>
+                  <option value="Thu">Thursday</option>
+                  <option value="Fri">Friday</option>
+                  <option value="Sat">Saturday</option>
+                  <option value="Sun">Sunday</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Start Hour</label>
+                <select id="schoolStartSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-blue-600 outline-none">
+                  <!-- Populated 07:00 - 22:00 -->
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">End Hour</label>
+                <select id="schoolEndSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-blue-600 outline-none">
+                  <!-- Populated 08:00 - 23:00 -->
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Subject / Label</label>
+                <select id="schoolSubjectSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-blue-600 outline-none">
+                  <!-- Populated dynamically with Core & Custom subjects -->
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-blue-200/70">
+              <div class="flex items-center gap-2">
+                <button id="addSchoolBlockBtn" type="button" class="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                  + Add School Block
+                </button>
+                <button id="applyWeekdaySchoolBtn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 text-xs font-semibold cursor-pointer" title="Sets 08:00–15:00 School Block for Mon–Fri">
+                  ⚡ Mon–Fri (08:00–15:00)
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="mergeSchoolBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer">
+                  🔗 Merge Adjacent
+                </button>
+                <button id="clearSchoolBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">
+                  Clear All
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Active School Blocks (Click any block to customize name &amp; color)</div>
+            <div id="schoolBlocksList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: PROGRESS & TASK COMPLETION -->
+        <div id="panelProgress" class="hidden space-y-6">
+          <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-4 shadow-md border border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">📊</span>
+                <div>
+                  <h3 class="text-sm font-extrabold tracking-tight text-white">Section 3: Progress &amp; Task Completion Telemetry</h3>
+                  <p class="text-[11px] text-slate-400">Real-time inspection of Laplace-smoothed Naive Bayes probabilities and reinforcement Q-weights Q(h)</p>
+                </div>
+              </div>
+              <button id="resetAiMemoryBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold cursor-pointer">
+                Reset Q-Weights
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/70">
+                <div class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Highest Learned Q-Weight Hour</div>
+                <div id="aiTopHourStat" class="text-lg font-extrabold text-emerald-400 mt-0.5">Neutral (1.00x)</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Formula: Q(h) ← clamp(Q(h) + α · r, 0.4, 2.4)</div>
+              </div>
+
+              <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/70">
+                <div class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Reinforcement Feedback Updates</div>
+                <div id="aiReinforceEventsStat" class="text-lg font-extrabold text-amber-400 mt-0.5">0 updates</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Reward +0.18 on task completion, -0.10 on uncheck</div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] text-slate-400 font-medium">
+                <span>Inspectable Hourly Q-Table Weights (07:00 – 22:00)</span>
+                <span>Hover any bar to exact Q(h) multiplier</span>
+              </div>
+              <div id="aiWeightBarsContainer" class="grid grid-cols-16 gap-1 h-14 items-end bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+                <!-- 16 bars injected via JS -->
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center text-center">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">Overall Task Completion</h3>
+              <div class="relative w-32 h-32 flex items-center justify-center">
+                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="40" stroke="#E2E8F0" stroke-width="10" fill="transparent"></circle>
+                  <circle id="progressRingCircle" cx="50" cy="50" r="40" stroke="#2563EB" stroke-width="10" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" fill="transparent" class="transition-all duration-500"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="ringPercentText" class="text-2xl font-extrabold text-slate-900">0%</span>
+                  <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Done</span>
+                </div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">Check off tasks on your timetable to reinforce your peak productive hours.</p>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Cognitive Load Distribution</h3>
+              <div class="space-y-3 flex-1 flex flex-col justify-center">
+                <div>
+                  <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Crucial</span>
+                    <span id="prioCrucialStat">0 mins</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="barCrucial" class="h-full bg-rose-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Important</span>
+                    <span id="prioImportantStat">0 mins</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="barImportant" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Low Load</span>
+                    <span id="prioCalmStat">0 mins</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="barCalm" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: DEDICATED SECTION 4 — EPISODIC SEMANTIC MEMORY WEB (COLLISION-FREE FORCE LAYOUT) -->
+        <div id="panelMemoryWeb" class="hidden space-y-5">
+          <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-4 shadow-md border border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">🕸️</span>
+                <div>
+                  <h3 class="text-sm font-extrabold tracking-tight text-white">Section 4: Episodic Semantic Memory Web</h3>
+                  <p class="text-[11px] text-slate-400">Spring-physics force layout with strict overlap-prevention &amp; pairwise collision resolution</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                  <button id="zoomInBtn" type="button" class="w-7 h-7 text-slate-300 hover:text-white font-bold text-sm flex items-center justify-center cursor-pointer" title="Zoom In">+</button>
+                  <button id="zoomResetBtn" type="button" class="px-2 text-[11px] text-slate-300 hover:text-white font-semibold cursor-pointer" title="Reset Zoom">100%</button>
+                  <button id="zoomOutBtn" type="button" class="w-7 h-7 text-slate-300 hover:text-white font-bold text-sm flex items-center justify-center cursor-pointer" title="Zoom Out">-</button>
+                </div>
+                <button id="resetMemoryGraphBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold cursor-pointer">
+                  Reset Hubs
+                </button>
+              </div>
+            </div>
+
+            <!-- Interactive Canvas Graph Container -->
+            <div class="relative w-full h-96 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center">
+              <canvas id="memoryCanvas" class="w-full h-full cursor-grab"></canvas>
+              <div id="canvasTooltip" class="absolute bottom-3 left-3 bg-slate-900/90 text-slate-200 px-3 py-1.5 rounded-lg text-xs border border-slate-700 pointer-events-none hidden">
+                Node Info
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/70">
+                <div class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Indexed Nodes</div>
+                <div id="graphNodeCountStat" class="text-lg font-extrabold text-blue-400 mt-0.5">6 nodes</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Subject hubs + tasks &amp; subtasks</div>
+              </div>
+
+              <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/70">
+                <div class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Semantic Links</div>
+                <div id="graphEdgeCountStat" class="text-lg font-extrabold text-emerald-400 mt-0.5">0 edges</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Co-occurrence associations</div>
+              </div>
+
+              <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/70">
+                <div class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Collision-Free Force Layout</div>
+                <div class="text-sm font-bold text-amber-400 mt-1">Iterative Repulsion • Zero Overlap</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Dynamic bounding &amp; spring-damping</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <button id="nextTabBtn" type="button" class="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer">
+          Next: School Hours &rarr;
+        </button>
+        <button id="saveSettingsBtn" type="button" class="py-2 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
+          Save &amp; Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: FIXED SCHOOL BLOCK CUSTOMIZATION (NAME, COLOR, HUE SLIDER)   -->
+  <!-- ===================================================================== -->
+  <div id="editSchoolModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Edit School Block</h3>
+          <p id="editSchoolRangeLabel" class="text-[11px] text-slate-500 font-medium mt-0.5">Shared name &amp; color across merged hours</p>
+        </div>
+        <button id="closeEditSchoolX" type="button" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Select Subject / Block Label</label>
+          <select id="editSchoolSubjectSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm font-medium bg-white">
+            <option value="School Block">School Block (Default)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Block Color Swatches</label>
+          <div class="grid grid-cols-6 gap-2 pt-1" id="editSchoolSwatches">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <div class="space-y-1.5 pt-1">
+          <div class="flex justify-between text-xs text-slate-500 font-medium"><span>Custom Hue Slider</span><span id="editSchoolHexLabel">#DBEAFE</span></div>
+          <input id="editSchoolHueSlider" type="range" min="0" max="360" value="210" class="hue-slider" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+        <button id="deleteBlockBtn" type="button" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
+          Remove Block
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelEditSchoolBtn" type="button" class="py-2 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button id="saveEditSchoolBtn" type="button" class="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: AI-POWERED TASK SLICING WIZARD                               -->
+  <!-- ===================================================================== -->
+  <div id="wizardModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <span id="wizardStepLabel" class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Step 1 of 5</span>
+          <h2 id="wizardStepTitle" class="text-lg font-extrabold text-slate-900">Task or Goal Name</h2>
+        </div>
+        <button id="closeWizardBtn" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xl cursor-pointer">&times;</button>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-100">
+        <div id="wizardProgressBar" class="h-full bg-blue-600 transition-all duration-200" style="width: 20%;"></div>
+      </div>
+
+      <div class="p-6 min-h-[270px] flex flex-col justify-center">
+        <!-- STEP 1: LIVE MULTINOMIAL NAIVE BAYES CLASSIFICATION -->
+        <div id="wizStep1" class="space-y-3">
+          <label for="wizTaskName" class="block text-sm font-semibold text-slate-700">What assignment, exam prep, or goal are you tackling?</label>
+          <input id="wizTaskName" type="text" placeholder="e.g., Physics lab report, Algebra equations, History essay..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-medium" />
+
+          <!-- Live Inspectable Naive Bayes Classification Panel -->
+          <div id="wizAiDetectionCard" class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
+                <span>🧠</span> Live Naive Bayes Perception
+              </span>
+              <span id="wizAiConfidenceBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                Awaiting input...
+              </span>
+            </div>
+            <p id="wizAiPredictionDetail" class="text-xs text-slate-600 leading-relaxed">
+              Type a task title above—the Multinomial Naive Bayes classifier calculates posterior probabilities P(Subject | Tokens) across all available subjects.
+            </p>
+            <div id="wizAiPosteriorTable" class="hidden pt-2 border-t border-slate-200/80 grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2: DURATION -->
+        <div id="wizStep2" class="hidden space-y-3">
+          <label class="block text-sm font-semibold text-slate-700">Select Total Study / Work Duration</label>
+          <div class="grid grid-cols-3 gap-2.5" id="wizDurationGrid">
+            <button type="button" data-mins="30" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">30m</button>
+            <button type="button" data-mins="60" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">1h</button>
+            <button type="button" data-mins="90" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">1h 30m</button>
+            <button type="button" data-mins="120" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">2h</button>
+            <button type="button" data-mins="150" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">2h 30m</button>
+            <button type="button" data-mins="180" class="wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer">3h</button>
+          </div>
+        </div>
+
+        <!-- STEP 3: COGNITIVE PRIORITY LEVEL -->
+        <div id="wizStep3" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-sm font-semibold text-slate-700">Cognitive Priority Level</label>
+            <span id="wizStep3AiHint" class="text-[11px] font-semibold text-blue-600">AI Suggested</span>
+          </div>
+          <div class="space-y-2.5" id="wizPriorityGroup">
+            <button type="button" data-priority="crucial" class="wiz-prio-btn w-full p-3.5 rounded-xl border text-left flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3"><span class="w-3.5 h-3.5 rounded-full bg-rose-500 shrink-0"></span><div><div class="font-bold text-sm text-slate-900">Crucial</div><div class="text-xs text-slate-500">High cognitive load; AI prioritizes Peak Focus Window</div></div></div>
+            </button>
+            <button type="button" data-priority="important" class="wiz-prio-btn w-full p-3.5 rounded-xl border text-left flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3"><span class="w-3.5 h-3.5 rounded-full bg-amber-500 shrink-0"></span><div><div class="font-bold text-sm text-slate-900">Important</div><div class="text-xs text-slate-500">Steady progress; solid open focus slots</div></div></div>
+            </button>
+            <button type="button" data-priority="calm" class="wiz-prio-btn w-full p-3.5 rounded-xl border text-left flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3"><span class="w-3.5 h-3.5 rounded-full bg-emerald-500 shrink-0"></span><div><div class="font-bold text-sm text-slate-900">Low Load</div><div class="text-xs text-slate-500">Low-friction review or light creative tasks</div></div></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 4: BLOCK COLOR -->
+        <div id="wizStep4" class="hidden space-y-4">
+          <label class="block text-sm font-semibold text-slate-700">Pick Task Card Color</label>
+          <div id="wizColorPreview" class="p-3.5 rounded-xl flex items-center justify-between gap-2 shadow-xs border border-black/10 transition-colors" style="background-color: #2563EB; color: #FFFFFF; border-right: 5px solid #F43F5E;">
+            <div class="flex items-center gap-2 font-bold text-sm task-text-wrap"><span id="wizPreviewDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white/80 shrink-0"></span><span id="wizPreviewTitle">Physics Lab Report</span></div>
+            <span id="wizPreviewDur" class="text-xs font-bold px-2 py-0.5 rounded-md bg-black/15 shrink-0">1h</span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs text-slate-500 font-medium"><span>Full-Spectrum Hue</span><span id="wizHexLabel">#2563EB</span></div>
+            <input id="wizHueSlider" type="range" min="0" max="360" value="220" class="hue-slider" />
+          </div>
+          <div class="flex flex-wrap gap-2" id="wizSwatches"></div>
+        </div>
+
+        <!-- STEP 5: EDITABLE DETERMINISTIC [SUBJECT]: PART X SUBTASK NAMES -->
+        <div id="wizStep5" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <label class="text-sm font-semibold text-slate-700">Deterministic Subtask Parts (Fully Editable)</label>
+              <p id="wizSliceSubtext" class="text-[11px] text-blue-600 font-medium">Edit any part title directly before creating</p>
+            </div>
+            <div class="flex items-center gap-1.5" id="wizSliceCountBtns">
+              <button type="button" data-slices="1" class="wiz-slice-btn w-8 h-8 rounded-lg border font-bold text-xs cursor-pointer">1</button>
+              <button type="button" data-slices="2" class="wiz-slice-btn w-8 h-8 rounded-lg border font-bold text-xs cursor-pointer">2</button>
+              <button type="button" data-slices="3" class="wiz-slice-btn w-8 h-8 rounded-lg border font-bold text-xs cursor-pointer">3</button>
+              <button type="button" data-slices="4" class="wiz-slice-btn w-8 h-8 rounded-lg border font-bold text-xs cursor-pointer">4</button>
+            </div>
+          </div>
+          <div id="wizSlicesInputs" class="space-y-2.5 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <button id="wizBackBtn" type="button" class="py-2 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-sm cursor-pointer">Back</button>
+        <button id="wizNextBtn" type="button" class="py-2 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs cursor-pointer">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const DEFAULT_CORE_SUBJECTS = [
+        'Mathematics',
+        'Science',
+        'Humanities & Social Studies',
+        'Language Arts & Literature',
+        'Arts & Creative Studies',
+        'Technology & Practical Arts'
+      ];
+
+      const SUBJECT_COLORS = {
+        'School Block': '#E2E8F0',
+        'Mathematics': '#DBEAFE',
+        'Science': '#D1FAE5',
+        'Humanities & Social Studies': '#FEF3C7',
+        'Language Arts & Literature': '#FCE7F3',
+        'Arts & Creative Studies': '#EDE9FE',
+        'Technology & Practical Arts': '#E0E7FF'
+      };
+
+      const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const DAY_FULL = {
+        Mon: 'Monday',
+        Tue: 'Tuesday',
+        Wed: 'Wednesday',
+        Thu: 'Thursday',
+        Fri: 'Friday',
+        Sat: 'Saturday',
+        Sun: 'Sunday'
+      };
+      const START_HOUR = 7;
+      const END_HOUR = 23;
+
+      const STORAGE_KEYS = {
+        TASKS: 'quicktask_waicy26_ready_tasks',
+        PLACED: 'quicktask_waicy26_placed',
+        SCHOOL: 'quicktask_waicy26_school',
+        PROFILE: 'quicktask_waicy26_profile',
+        CUSTOM_SUBJECTS: 'quicktask_waicy26_custom_subjects',
+        ONBOARDED: 'quicktask_waicy26_onboarded',
+        AI_WEIGHTS: 'quicktask_waicy26_ai_qweights',
+        AI_EVENTS: 'quicktask_waicy26_ai_events',
+        MEMORY_GRAPH: 'quicktask_waicy26_memory_graph'
+      };
+
+      const PRIORITY_META = {
+        crucial: { label: 'Crucial', dotColor: '#F43F5E', borderHex: '#E11D48', weight: 3 },
+        important: { label: 'Important', dotColor: '#F59E0B', borderHex: '#D97706', weight: 2 },
+        calm: { label: 'Low Load', dotColor: '#10B981', borderHex: '#059669', weight: 1 }
+      };
+
+      const QUICK_SWATCHES = ['#2563EB', '#7C3AED', '#DB2777', '#DC2626', '#EA580C', '#D97706', '#059669', '#0D9488', '#0284C7', '#4F46E5', '#334155', '#FDE047'];
+
+      // Global Custom Subjects list state
+      let customSubjects = [];
+
+      function getAllSubjects() {
+        return [...DEFAULT_CORE_SUBJECTS, ...customSubjects];
+      }
+
+      class TaskSubjectClassifier {
+        constructor() {
+          this.wordCounts = {};
+          this.categoryDocs = {};
+          this.categoryWords = {};
+          this.vocab = new Set();
+          this.totalDocs = 0;
+          this.trainModel();
+        }
+
+        tokenize(text) {
+          const stopWords = new Set(['the', 'and', 'for', 'with', 'about', 'into', 'from', 'task', 'study', 'work', 'homework', 'assignment', 'test', 'exam', 'prep', 'chapter', 'unit', 'notes', 'review', 'practice', 'project', 'part']);
+          const raw = String(text || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .split(/\s+/)
+            .filter(w => w.length > 1 && !stopWords.has(w));
+
+          const tokens = [];
+          raw.forEach(w => {
+            tokens.push(w);
+            if (w.endsWith('ing') && w.length > 5) tokens.push(w.slice(0, -3));
+            else if (w.endsWith('ed') && w.length > 4) tokens.push(w.slice(0, -2));
+            else if (w.endsWith('es') && w.length > 4 && !w.endsWith('ics')) tokens.push(w.slice(0, -2));
+            else if (w.endsWith('s') && w.length > 3 && !w.endsWith('ics') && !w.endsWith('is') && !w.endsWith('us')) tokens.push(w.slice(0, -1));
+          });
+          return tokens;
+        }
+
+        train(text, category, weight = 1) {
+          if (!this.categoryDocs[category]) {
+            this.categoryDocs[category] = 0;
+            this.categoryWords[category] = 0;
+          }
+          this.categoryDocs[category] += weight;
+          this.totalDocs += weight;
+
+          const tokens = this.tokenize(text);
+          tokens.forEach(word => {
+            this.vocab.add(word);
+            if (!this.wordCounts[word]) this.wordCounts[word] = {};
+            if (!this.wordCounts[word][category]) this.wordCounts[word][category] = 0;
+            this.wordCounts[word][category] += weight;
+            this.categoryWords[category] += weight;
+          });
+        }
+
+        trainModel() {
+          const DOMAIN_VOCAB = {
+            'Mathematics': [
+              'mathematics math algebra calculus geometry trigonometry arithmetic statistics probability',
+              'equation equations quadratic linear polynomial derivative integral limit matrix matrices',
+              'vector fraction decimal logarithm exponent theorem proof graph function slope',
+              'sine cosine tangent hypotenuse circle triangle angle radius area volume'
+            ],
+            'Science': [
+              'science physics chemistry biology astronomy ecology geology anatomy',
+              'physics force motion velocity acceleration gravity momentum energy thermodynamics',
+              'quantum optics wave circuit voltage current resistance magnet electricity',
+              'chemistry atom molecule reaction acid base periodic table bond compound molar',
+              'biology cell cellular respiration photosynthesis dna genetics evolution ecosystem',
+              'lab experiment hypothesis microscope specimen data observation formula'
+            ],
+            'Humanities & Social Studies': [
+              'history geography economics philosophy sociology psychology civics government',
+              'world war revolution empire civilization constitution democracy treaty ancient',
+              'medieval modern culture society ethics politics law diplomacy global',
+              'map continent climate population trade inflation market supply demand'
+            ],
+            'Language Arts & Literature': [
+              'language arts literature english french spanish arabic reading writing',
+              'essay novel poem poetry story book author character plot theme metaphor',
+              'grammar vocabulary syntax comprehension analysis thesis paragraph outline',
+              'speech rhetoric debate drama shakespeare fiction nonfiction translation'
+            ],
+            'Arts & Creative Studies': [
+              'art arts creative painting drawing sketch sketching sculpture illustration',
+              'music piano guitar violin melody rhythm harmony choir band composition',
+              'design graphic photography cinema theater dance drama pottery canvas',
+              'color palette portrait landscape choreography portfolio aesthetic studio'
+            ],
+            'Technology & Practical Arts': [
+              'technology coding programming software computer engineering robotics electronics',
+              'python javascript html css java c++ algorithm database network server',
+              'app website web debug compile hardware microcontroller arduino sensor',
+              'cybersecurity artificial intelligence machine learning 3d printing cad'
+            ]
+          };
+
+          Object.entries(DOMAIN_VOCAB).forEach(([category, sentences]) => {
+            sentences.forEach(sentence => {
+              this.train(sentence, category, 5);
+            });
+          });
+
+          // Also train custom subjects if any with their own name tokens
+          customSubjects.forEach(subj => {
+            this.train(subj, subj, 8);
+          });
+        }
+
+        predict(text) {
+          const allCategories = getAllSubjects();
+          const tokens = this.tokenize(text);
+          const equalPct = Math.round(100 / allCategories.length);
+
+          if (tokens.length === 0) {
+            const neutralProbs = {};
+            allCategories.forEach(c => { neutralProbs[c] = equalPct; });
+            return {
+              category: allCategories[0] || 'Mathematics',
+              confidence: equalPct,
+              recommendedPriority: 'important',
+              posteriors: neutralProbs,
+              matchedTokens: []
+            };
+          }
+
+          const logScores = {};
+          const vocabSize = Math.max(1, this.vocab.size);
+
+          allCategories.forEach(cat => {
+            let logProb = Math.log(1 / allCategories.length);
+            const catTotalWords = Math.max(1, this.categoryWords[cat] || 1);
+
+            tokens.forEach(word => {
+              const count = (this.wordCounts[word] && this.wordCounts[word][cat]) || 0;
+              const likelihood = (count + 1) / (catTotalWords + vocabSize);
+              logProb += Math.log(likelihood);
+            });
+            logScores[cat] = logProb;
+          });
+
+          let bestCategory = allCategories[0];
+          let maxLog = -Infinity;
+          for (const cat of allCategories) {
+            if (logScores[cat] > maxLog) {
+              maxLog = logScores[cat];
+              bestCategory = cat;
+            }
+          }
+
+          const exps = {};
+          let sumExp = 0;
+          for (const cat of allCategories) {
+            exps[cat] = Math.exp(logScores[cat] - maxLog);
+            sumExp += exps[cat];
+          }
+
+          const posteriors = {};
+          for (const cat of allCategories) {
+            posteriors[cat] = Math.round((exps[cat] / sumExp) * 100);
+          }
+
+          const confidence = posteriors[bestCategory];
+          const matchedTokens = [...new Set(tokens.filter(t => this.vocab.has(t)))];
+
+          let recommendedPriority = 'important';
+          const taxItem = state.profile.taxonomy.find(t => t.name === bestCategory);
+          if (taxItem) {
+            if (taxItem.weight === 'High') recommendedPriority = 'crucial';
+            else if (taxItem.weight === 'Low Load') recommendedPriority = 'calm';
+            else recommendedPriority = 'important';
+          }
+
+          return { category: bestCategory, confidence, recommendedPriority, posteriors, matchedTokens };
+        }
+      }
+
+      const taskAI = new TaskSubjectClassifier();
+
+      // =========================================================================
+      // EPISODIC MEMORY GRAPH WITH OVERLAP-FREE FORCE-DIRECTED COLLISION RESOLUTION
+      // =========================================================================
+      class EpisodicMemoryGraph {
+        constructor() {
+          this.nodes = {};
+          this.edges = {};
+          this.load();
+          if (Object.keys(this.nodes).length === 0) {
+            this.seedDefaultSubjectsOnly();
+          }
+        }
+
+        seedDefaultSubjectsOnly() {
+          this.nodes = {};
+          this.edges = {};
+          getAllSubjects().forEach(subject => {
+            this.addConcept(subject, 'domain', 0);
+          });
+          this.recalculatePositions();
+          this.save();
+        }
+
+        addConcept(label, group = 'step', ring = 2) {
+          const cleanLabel = String(label).trim();
+          if (!cleanLabel) return null;
+          const id = cleanLabel.toLowerCase().replace(/[^a-z0-9]/g, '_');
+          if (!this.nodes[id]) {
+            this.nodes[id] = { id, label: cleanLabel, group, ring, val: group === 'domain' ? 18 : 12, x: 0, y: 0, vx: 0, vy: 0 };
+          } else {
+            this.nodes[id].val += 2;
+          }
+          return id;
+        }
+
+        linkConcepts(sourceLabel, targetLabel, weight = 2) {
+          const srcId = this.addConcept(sourceLabel);
+          const tgtId = this.addConcept(targetLabel);
+          if (!srcId || !tgtId || srcId === tgtId) return;
+          const key = srcId < tgtId ? `${srcId}---${tgtId}` : `${tgtId}---${srcId}`;
+          if (!this.edges[key]) {
+            this.edges[key] = { source: srcId, target: tgtId, weight };
+          } else {
+            this.edges[key].weight += weight;
+          }
+        }
+
+        ingestTask(title, domain, steps) {
+          const validDomain = getAllSubjects().includes(domain) ? domain : DEFAULT_CORE_SUBJECTS[0];
+          const domId = this.addConcept(validDomain, 'domain', 0);
+          const cleanTitle = title.trim();
+
+          if (cleanTitle) {
+            const taskLabel = cleanTitle.length > 26 ? cleanTitle.slice(0, 26) + '...' : cleanTitle;
+            const subId = this.addConcept(taskLabel, 'subject', 1);
+            if (domId && subId) this.linkConcepts(validDomain, taskLabel, 4);
+
+            steps.forEach(step => {
+              const cleanStep = step.trim();
+              if (cleanStep && cleanStep !== cleanTitle) {
+                const stepLabel = cleanStep.length > 28 ? cleanStep.slice(0, 28) + '...' : cleanStep;
+                const stepId = this.addConcept(stepLabel, 'step', 2);
+                if (subId && stepId) this.linkConcepts(taskLabel, stepLabel, 3);
+              }
+            });
+          }
+          this.recalculatePositions();
+          this.save();
+        }
+
+        recalculatePositions() {
+          const ringNodes = { 0: [], 1: [], 2: [] };
+          Object.values(this.nodes).forEach(n => {
+            const r = n.ring !== undefined ? n.ring : 2;
+            if (!ringNodes[r]) ringNodes[r] = [];
+            ringNodes[r].push(n);
+          });
+
+          // Expand ring radii dynamically based on node counts to prevent crowding
+          const count0 = Math.max(1, ringNodes[0].length);
+          const count1 = Math.max(1, ringNodes[1].length);
+          const count2 = Math.max(1, ringNodes[2].length);
+
+          const ringRadii = {
+            0: Math.max(65, count0 * 18),
+            1: Math.max(150, count1 * 26),
+            2: Math.max(260, count2 * 32)
+          };
+
+          for (const r in ringNodes) {
+            const nodesInRing = ringNodes[r];
+            const count = nodesInRing.length;
+            nodesInRing.forEach((n, idx) => {
+              const angle = (idx / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2;
+              const radius = ringRadii[r];
+              n.x = Math.cos(angle) * radius;
+              n.y = Math.sin(angle) * radius;
+              n.vx = 0;
+              n.vy = 0;
+            });
+          }
+        }
+
+        getStats() {
+          return {
+            nodeCount: Object.keys(this.nodes).length,
+            edgeCount: Object.keys(this.edges).length
+          };
+        }
+
+        save() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.MEMORY_GRAPH, JSON.stringify({ nodes: this.nodes, edges: this.edges }));
+          } catch (e) {}
+        }
+
+        load() {
+          try {
+            const data = localStorage.getItem(STORAGE_KEYS.MEMORY_GRAPH);
+            if (data) {
+              const parsed = JSON.parse(data);
+              if (parsed.nodes && parsed.edges) {
+                this.nodes = parsed.nodes;
+                this.edges = parsed.edges;
+                this.recalculatePositions();
+              }
+            }
+          } catch (e) {}
+        }
+
+        clear() {
+          localStorage.removeItem(STORAGE_KEYS.MEMORY_GRAPH);
+          this.seedDefaultSubjectsOnly();
+        }
+      }
+
+      const memoryGraph = new EpisodicMemoryGraph();
+
+      // Deterministic [Subject]: Part X subtask naming
+      function generateActionableSlices(title, domain, count) {
+        const cleanTitle = title.trim() || 'Task';
+        const slices = [];
+        for (let i = 1; i <= count; i++) {
+          slices.push(`${cleanTitle}: Part ${i}`);
+        }
+        return slices;
+      }
+
+      function getLearnedSlotWeights() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.AI_WEIGHTS);
+          if (saved) return JSON.parse(saved);
+        } catch (e) {}
+        const weights = {};
+        for (let h = START_HOUR; h < END_HOUR; h++) weights[h] = 1.0;
+        return weights;
+      }
+
+      function getReinforcementEventCount() {
+        return Number(localStorage.getItem(STORAGE_KEYS.AI_EVENTS) || '0');
+      }
+
+      function reinforceTimeSlot(hour, completed) {
+        const weights = getLearnedSlotWeights();
+        const current = weights[hour] || 1.0;
+        const delta = completed ? 0.18 : -0.10;
+        weights[hour] = Number(Math.max(0.4, Math.min(2.4, current + delta)).toFixed(2));
+        try {
+          localStorage.setItem(STORAGE_KEYS.AI_WEIGHTS, JSON.stringify(weights));
+          localStorage.setItem(STORAGE_KEYS.AI_EVENTS, String(getReinforcementEventCount() + 1));
+        } catch (e) {}
+      }
+
+      function resetLearnedSlotWeights() {
+        const weights = {};
+        for (let h = START_HOUR; h < END_HOUR; h++) weights[h] = 1.0;
+        try {
+          localStorage.setItem(STORAGE_KEYS.AI_WEIGHTS, JSON.stringify(weights));
+          localStorage.setItem(STORAGE_KEYS.AI_EVENTS, '0');
+        } catch (e) {}
+      }
+
+      let state = {
+        readyTasks: [],
+        placed: {},
+        schoolBlocks: [],
+        profile: {
+          peakWindow: 'night',
+          pacing: 'spread',
+          taxonomy: [
+            { id: 'tax-1', name: 'Mathematics', weight: 'High' },
+            { id: 'tax-2', name: 'Science', weight: 'High' },
+            { id: 'tax-3', name: 'Humanities & Social Studies', weight: 'Medium' },
+            { id: 'tax-4', name: 'Language Arts & Literature', weight: 'Medium' },
+            { id: 'tax-5', name: 'Arts & Creative Studies', weight: 'Low Load' },
+            { id: 'tax-6', name: 'Technology & Practical Arts', weight: 'High' }
+          ]
+        },
+        aiBackup: null,
+        dragPayload: null,
+        editingBlockId: null
+      };
+
+      let wizard = {
+        step: 1,
+        title: '',
+        detectedDomain: 'Mathematics',
+        totalMins: 60,
+        priority: 'crucial',
+        bgColor: '#2563EB',
+        slicesCount: 2
+      };
+
+      function uid(prefix = 'id') { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
+      function formatHour(h) { return `${String(h).padStart(2, '0')}:00`; }
+      function formatDuration(mins) {
+        if (mins < 60) return `${mins}m`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m === 0 ? `${h}h` : `${h}h ${m}m`;
+      }
+      function getContrastTextColor(hex) {
+        const clean = (hex || '#DBEAFE').replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16) || 219;
+        const g = parseInt(clean.substring(2, 4), 16) || 234;
+        const b = parseInt(clean.substring(4, 6), 16) || 254;
+        return ((0.299 * r + 0.587 * g + 0.114 * b) / 255) > 0.62 ? '#0F172A' : '#FFFFFF';
+      }
+      function hslToHex(h, s, l) {
+        s /= 100; l /= 100;
+        const k = n => (n + h / 30) % 12;
+        const a = s * Math.min(l, 1 - l);
+        const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+        return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`.toUpperCase();
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toastText');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('hidden'); el.classList.add('flex');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, 2800);
+      }
+
+      function saveAll() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.readyTasks));
+          localStorage.setItem(STORAGE_KEYS.PLACED, JSON.stringify(state.placed));
+          localStorage.setItem(STORAGE_KEYS.SCHOOL, JSON.stringify(state.schoolBlocks));
+          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(state.profile));
+          localStorage.setItem(STORAGE_KEYS.CUSTOM_SUBJECTS, JSON.stringify(customSubjects));
+        } catch (e) {}
+        updateMotivationStats();
+      }
+
+      function loadAll() {
+        try {
+          const cs = localStorage.getItem(STORAGE_KEYS.CUSTOM_SUBJECTS);
+          if (cs) {
+            customSubjects = JSON.parse(cs);
+          }
+          const t = localStorage.getItem(STORAGE_KEYS.TASKS);
+          const p = localStorage.getItem(STORAGE_KEYS.PLACED);
+          const s = localStorage.getItem(STORAGE_KEYS.SCHOOL);
+          const pr = localStorage.getItem(STORAGE_KEYS.PROFILE);
+          if (t) state.readyTasks = JSON.parse(t);
+          if (p) state.placed = JSON.parse(p);
+          if (s) state.schoolBlocks = JSON.parse(s);
+          if (pr) {
+            const parsed = JSON.parse(pr);
+            if (parsed.peakWindow) state.profile.peakWindow = parsed.peakWindow;
+            if (parsed.pacing) state.profile.pacing = parsed.pacing;
+            if (parsed.taxonomy && Array.isArray(parsed.taxonomy)) {
+              const allSubs = getAllSubjects();
+              state.profile.taxonomy = allSubs.map((subj) => {
+                const found = parsed.taxonomy.find(item => item.name === subj);
+                return {
+                  id: `tax_${subj.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+                  name: subj,
+                  weight: found ? found.weight : 'High'
+                };
+              });
+            }
+          }
+        } catch (e) {}
+      }
+
+      function getSchoolBlockForHour(day, hour) {
+        return state.schoolBlocks.find(b => b.day === day && hour >= b.start && hour < b.end);
+      }
+      function getSlotUsedMinutes(slotKey) {
+        return (state.placed[slotKey] || []).reduce((acc, t) => acc + t.durationMins, 0);
+      }
+
+      function mergeSpecificSchoolBlocks(blockA, blockB) {
+        if (!blockA || !blockB || blockA.id === blockB.id) return;
+        const merged = {
+          id: blockA.id,
+          day: blockA.day,
+          start: Math.min(blockA.start, blockB.start),
+          end: Math.max(blockA.end, blockB.end),
+          name: blockA.name || 'School Block',
+          color: blockA.color || '#E2E8F0'
+        };
+        state.schoolBlocks = state.schoolBlocks
+          .filter(b => b.id !== blockA.id && b.id !== blockB.id)
+          .concat([merged]);
+        saveAll();
+        renderSchoolBlocksList();
+        renderTimetable();
+        showToast(`Merged ${DAY_FULL[merged.day]} ${formatHour(merged.start)}–${formatHour(merged.end)} (${merged.name})`);
+      }
+
+      function mergeAdjacentSchoolBlocks() {
+        let mergedCount = 0;
+        DAYS.forEach(day => {
+          const blocks = state.schoolBlocks.filter(b => b.day === day).sort((a, b) => a.start - b.start);
+          const newBlocks = [];
+          for (let i = 0; i < blocks.length; i++) {
+            const curr = { ...blocks[i] };
+            while (i + 1 < blocks.length) {
+              const next = blocks[i + 1];
+              if (curr.end >= next.start) {
+                curr.end = Math.max(curr.end, next.end);
+                i++;
+                mergedCount++;
+              } else {
+                break;
+              }
+            }
+            newBlocks.push(curr);
+          }
+          state.schoolBlocks = state.schoolBlocks.filter(b => b.day !== day).concat(newBlocks);
+        });
+        saveAll();
+        renderSchoolBlocksList();
+        renderTimetable();
+        showToast(mergedCount > 0 ? `Merged ${mergedCount} adjacent block(s)!` : 'No adjacent blocks to merge.');
+      }
+
+      function updateMotivationStats() {
+        const allTasks = [...state.readyTasks];
+        Object.values(state.placed).forEach(arr => allTasks.push(...arr));
+
+        const totalCount = allTasks.length;
+        const doneCount = allTasks.filter(t => t.completed).length;
+        const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+        const headerPctEl = document.getElementById('headerCompletionPct');
+        if (headerPctEl) headerPctEl.textContent = `${pct}%`;
+
+        const ring = document.getElementById('progressRingCircle');
+        if (ring) {
+          const circumference = 2 * Math.PI * 40;
+          const offset = circumference - (pct / 100) * circumference;
+          ring.style.strokeDashoffset = offset;
+        }
+        const ringText = document.getElementById('ringPercentText');
+        if (ringText) ringText.textContent = `${pct}%`;
+
+        const prioMins = { crucial: 0, important: 0, calm: 0 };
+        allTasks.forEach(t => {
+          const p = t.priority || 'important';
+          prioMins[p] += t.durationMins;
+        });
+
+        const maxMins = Math.max(1, prioMins.crucial + prioMins.important + prioMins.calm);
+        document.getElementById('prioCrucialStat').textContent = `${formatDuration(prioMins.crucial)}`;
+        document.getElementById('prioImportantStat').textContent = `${formatDuration(prioMins.important)}`;
+        document.getElementById('prioCalmStat').textContent = `${formatDuration(prioMins.calm)}`;
+
+        document.getElementById('barCrucial').style.width = `${Math.round((prioMins.crucial / maxMins) * 100)}%`;
+        document.getElementById('barImportant').style.width = `${Math.round((prioMins.important / maxMins) * 100)}%`;
+        document.getElementById('barCalm').style.width = `${Math.round((prioMins.calm / maxMins) * 100)}%`;
+
+        const topHourEl = document.getElementById('aiTopHourStat');
+        const eventsEl = document.getElementById('aiReinforceEventsStat');
+        const barsContainer = document.getElementById('aiWeightBarsContainer');
+
+        if (eventsEl) eventsEl.textContent = `${getReinforcementEventCount()} updates`;
+
+        const weights = getLearnedSlotWeights();
+        let bestH = 18;
+        let bestW = 1.0;
+        for (let h = START_HOUR; h < END_HOUR; h++) {
+          if ((weights[h] || 1.0) > bestW) {
+            bestW = weights[h];
+            bestH = h;
+          }
+        }
+        if (topHourEl) {
+          topHourEl.textContent = bestW > 1.0 ? `${formatHour(bestH)} (${bestW.toFixed(2)}x)` : 'Neutral (1.00x)';
+        }
+
+        if (barsContainer) {
+          barsContainer.innerHTML = '';
+          for (let h = START_HOUR; h < END_HOUR; h++) {
+            const w = weights[h] || 1.0;
+            const heightPct = Math.min(100, Math.max(15, Math.round((w / 2.4) * 100)));
+            const bar = document.createElement('div');
+            bar.className = `rounded-t transition-all ${w > 1.05 ? 'bg-emerald-400' : w < 0.95 ? 'bg-rose-400' : 'bg-blue-500/60'}`;
+            bar.style.height = `${heightPct}%`;
+            bar.title = `${formatHour(h)} → Q-Weight: ${w.toFixed(2)}x`;
+            barsContainer.appendChild(bar);
+          }
+        }
+
+        const gStats = memoryGraph.getStats();
+        const gNodeEl = document.getElementById('graphNodeCountStat');
+        const gEdgeEl = document.getElementById('graphEdgeCountStat');
+        if (gNodeEl) gNodeEl.textContent = `${gStats.nodeCount} nodes`;
+        if (gEdgeEl) gEdgeEl.textContent = `${gStats.edgeCount} edges`;
+      }
+
+      function renderReadyTasks() {
+        const container = document.getElementById('readyTasksList');
+        document.getElementById('readyCountBadge').textContent = state.readyTasks.length;
+        container.innerHTML = '';
+
+        if (state.readyTasks.length === 0) {
+          container.innerHTML = `<div class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center text-slate-400 my-auto"><div class="text-2xl mb-1.5">🕸️</div><div class="text-xs font-semibold text-slate-600">No Ready Tasks</div><p class="text-[11px] mt-1">Click <strong>+ New Task (AI Slicer)</strong> to create tasks &amp; grow your Memory Web.</p></div>`;
+          updateMotivationStats();
+          return;
+        }
+
+        state.readyTasks.forEach(task => {
+          const pMeta = PRIORITY_META[task.priority] || PRIORITY_META.important;
+          const card = document.createElement('div');
+          card.draggable = true;
+          card.className = `shrink-0 rounded-xl p-3 shadow-xs cursor-grab active:cursor-grabbing transition-transform hover:-translate-y-0.5 select-none flex items-start justify-between gap-2 border border-black/10 ${task.completed ? 'opacity-60' : ''}`;
+          card.style.backgroundColor = task.bgColor;
+          card.style.color = getContrastTextColor(task.bgColor);
+          card.style.borderRight = `5px solid ${pMeta.borderHex}`;
+
+          const domainTag = task.domain ? `<span class="px-1.5 py-0.5 rounded bg-black/20 font-bold text-[10px]">${escapeHtml(task.domain)}</span>` : '';
+
+          card.innerHTML = `
+            <div class="flex items-start gap-2.5 flex-1">
+              <button type="button" class="mt-0.5 w-5 h-5 rounded-md border border-white/80 bg-black/15 hover:bg-black/30 flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer">${task.completed ? '✓' : ''}</button>
+              <div class="flex-1">
+                <div class="flex items-start gap-1.5">
+                  <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/80" style="background-color: ${pMeta.dotColor};"></span>
+                  <span class="font-bold text-xs sm:text-sm task-text-wrap ${task.completed ? 'line-through opacity-75' : ''}">${escapeHtml(task.title)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] opacity-90">
+                  <span class="px-1.5 py-0.5 rounded bg-black/15 font-semibold">${formatDuration(task.durationMins)}</span>
+                  ${domainTag}
+                  <span>${pMeta.label}</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="w-6 h-6 rounded-lg bg-black/10 hover:bg-black/25 flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer">&times;</button>
+          `;
+
+          card.querySelector('button').addEventListener('click', (e) => {
+            e.stopPropagation(); task.completed = !task.completed; saveAll(); renderReadyTasks(); renderTimetable();
+          });
+          card.querySelectorAll('button')[1].addEventListener('click', (e) => {
+            e.stopPropagation(); state.readyTasks = state.readyTasks.filter(t => t.id !== task.id); saveAll(); renderReadyTasks();
+          });
+          card.addEventListener('dragstart', (e) => {
+            state.dragPayload = { source: 'ready', task };
+            e.dataTransfer.setData('text/plain', task.id);
+            card.style.opacity = '0.6';
+          });
+          card.addEventListener('dragend', () => { card.style.opacity = '1'; state.dragPayload = null; });
+          container.appendChild(card);
+        });
+        updateMotivationStats();
+      }
+
+      function renderTimetable() {
+        const header = document.getElementById('gridHeader');
+        const body = document.getElementById('gridBody');
+
+        header.innerHTML = `<div class="py-2.5 px-2 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 border-r border-slate-200">Time</div>` +
+          DAYS.map(d => `<div class="py-2.5 px-2 text-center text-xs font-extrabold uppercase tracking-wider text-slate-700 border-r last:border-r-0 border-slate-200">${d}</div>`).join('');
+
+        body.innerHTML = '';
+        for (let hour = START_HOUR; hour < END_HOUR; hour++) {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-[68px_repeat(7,minmax(115px,1fr))] min-h-[60px]';
+
+          const timeCell = document.createElement('div');
+          timeCell.className = 'px-2 py-1.5 text-right text-xs font-semibold text-slate-400 border-r border-slate-200 flex items-start justify-end bg-slate-50/40 select-none';
+          timeCell.textContent = formatHour(hour);
+          row.appendChild(timeCell);
+
+          DAYS.forEach(day => {
+            const slotKey = `${day}-${hour}`;
+            const cell = document.createElement('div');
+            const sb = getSchoolBlockForHour(day, hour);
+
+            if (sb) {
+              const isStartOfBlock = hour === sb.start;
+              const isEndOfBlock = (hour + 1) === sb.end;
+              const blockColor = sb.color || '#E2E8F0';
+              const nextHourSb = (hour + 1 < END_HOUR) ? getSchoolBlockForHour(day, hour + 1) : null;
+              const canMergeBelow = nextHourSb && nextHourSb.id !== sb.id;
+
+              let borderClasses = 'border-r last:border-r-0 border-slate-200';
+              if (!isStartOfBlock) borderClasses += ' border-t-0';
+              if (!isEndOfBlock) borderClasses += ' border-b-0';
+
+              cell.className = `school-slot ${borderClasses} p-1.5 flex items-center justify-center select-none cursor-pointer transition relative`;
+              cell.style.backgroundColor = blockColor;
+
+              if (isStartOfBlock) {
+                const spanHours = sb.end - sb.start;
+                const spanBadge = spanHours > 1 ? `<span class="ml-1.5 px-1.5 py-0.2 rounded bg-black/15 text-[9px] font-bold">${spanHours}h</span>` : '';
+                cell.innerHTML = `<div class="w-full h-full rounded-lg flex items-center justify-center shadow-2xs border border-black/10 p-1 text-center" style="background-color: ${blockColor}; color: ${getContrastTextColor(blockColor)};"><span class="text-[11px] font-extrabold uppercase tracking-wider task-text-wrap">${escapeHtml(sb.name || 'School Block')}${spanBadge}</span></div>`;
+              } else {
+                cell.innerHTML = `<div class="w-full h-full flex items-center justify-center" style="background-color: ${blockColor};"></div>`;
+              }
+
+              if (canMergeBelow) {
+                const seam = document.createElement('div');
+                seam.className = 'school-merge-seam';
+                seam.title = `Click to merge ${formatHour(sb.start)}–${formatHour(sb.end)} and ${formatHour(nextHourSb.start)}–${formatHour(nextHourSb.end)}`;
+                seam.innerHTML = `
+                  <button type="button" class="school-merge-pill px-2 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-extrabold shadow-md border border-white flex items-center gap-1 cursor-pointer">
+                    <span>+</span> Merge
+                  </button>
+                `;
+                seam.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  mergeSpecificSchoolBlocks(sb, nextHourSb);
+                });
+                cell.appendChild(seam);
+              }
+
+              cell.addEventListener('dblclick', () => openEditSchoolModal(sb.id));
+            } else {
+              cell.className = 'border-r last:border-r-0 border-slate-200 p-1.5 flex flex-col gap-1.5 transition-colors relative bg-white hover:bg-slate-50/70';
+              cell.addEventListener('dblclick', () => {
+                state.schoolBlocks.push({ id: uid('sb'), day, start: hour, end: Math.min(END_HOUR, hour + 1), name: 'School Block', color: '#E2E8F0' });
+                saveAll(); renderTimetable(); renderSchoolBlocksList(); showToast(`Added School Block at ${formatHour(hour)}`);
+              });
+              cell.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (state.dragPayload && (state.dragPayload.source === 'ready' || getSlotUsedMinutes(slotKey) + state.dragPayload.task.durationMins <= 60)) {
+                  cell.classList.add('slot-drop-active');
+                }
+              });
+              cell.addEventListener('dragleave', () => cell.classList.remove('slot-drop-active'));
+              cell.addEventListener('drop', (e) => {
+                e.preventDefault(); cell.classList.remove('slot-drop-active');
+                if (!state.dragPayload) return;
+                const { source, slotKey: fromSlot, task } = state.dragPayload;
+                if (source === 'slot' && fromSlot === slotKey) return;
+                if (getSlotUsedMinutes(slotKey) + task.durationMins > 60) { showToast('Slot full (max 60m)'); return; }
+
+                if (source === 'ready') state.readyTasks = state.readyTasks.filter(t => t.id !== task.id);
+                else if (source === 'slot' && fromSlot) {
+                  state.placed[fromSlot] = (state.placed[fromSlot] || []).filter(t => t.id !== task.id);
+                  if (state.placed[fromSlot].length === 0) delete state.placed[fromSlot];
+                }
+                if (!state.placed[slotKey]) state.placed[slotKey] = [];
+                state.placed[slotKey].push(task);
+                state.dragPayload = null; saveAll(); renderReadyTasks(); renderTimetable();
+              });
+
+              (state.placed[slotKey] || []).forEach(task => {
+                const pMeta = PRIORITY_META[task.priority] || PRIORITY_META.important;
+                const block = document.createElement('div');
+                block.draggable = true;
+                block.className = `w-full rounded-lg p-2 flex flex-col gap-1 shadow-2xs cursor-grab active:cursor-grabbing select-none border border-black/10 ${task.completed ? 'opacity-65' : ''}`;
+                block.style.backgroundColor = task.bgColor;
+                block.style.color = getContrastTextColor(task.bgColor);
+                block.style.borderRight = `4px solid ${pMeta.borderHex}`;
+
+                block.innerHTML = `
+                  <div class="flex items-start justify-between gap-1.5">
+                    <div class="flex items-start gap-1.5 flex-1">
+                      <button type="button" class="mt-0.5 w-4 h-4 rounded border border-white/80 bg-black/15 hover:bg-black/30 flex items-center justify-center text-[10px] font-bold shrink-0 cursor-pointer">${task.completed ? '✓' : ''}</button>
+                      <span class="text-[11px] font-bold task-text-wrap flex-1 ${task.completed ? 'line-through opacity-75' : ''}">${escapeHtml(task.title)}</span>
+                    </div>
+                    <button type="button" class="w-4 h-4 rounded bg-black/10 hover:bg-black/25 flex items-center justify-center text-[10px] font-bold shrink-0 cursor-pointer">&times;</button>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-1 pl-5 text-[10px] opacity-90">
+                    <span class="font-semibold">${escapeHtml(task.domain || '')}</span>
+                    <span class="px-1.5 py-0.2 rounded bg-black/15 font-bold">${formatDuration(task.durationMins)}</span>
+                  </div>
+                `;
+
+                block.querySelector('button').addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  task.completed = !task.completed;
+                  reinforceTimeSlot(hour, task.completed);
+                  saveAll();
+                  renderTimetable();
+                  if (task.completed) {
+                    const newW = getLearnedSlotWeights()[hour];
+                    showToast(`✓ Completed! AI updated ${formatHour(hour)} Q-weight to ${newW.toFixed(2)}x`);
+                  }
+                });
+
+                block.querySelectorAll('button')[1].addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  state.placed[slotKey] = (state.placed[slotKey] || []).filter(t => t.id !== task.id);
+                  if (state.placed[slotKey].length === 0) delete state.placed[slotKey];
+                  state.readyTasks.unshift(task); saveAll(); renderReadyTasks(); renderTimetable();
+                });
+                block.addEventListener('dragstart', (e) => {
+                  state.dragPayload = { source: 'slot', slotKey, task };
+                  e.dataTransfer.setData('text/plain', task.id);
+                  block.style.opacity = '0.55';
+                });
+                block.addEventListener('dragend', () => { block.style.opacity = '1'; state.dragPayload = null; });
+                cell.appendChild(block);
+              });
+            }
+            row.appendChild(cell);
+          });
+          body.appendChild(row);
+        }
+        updateMotivationStats();
+      }
+
+      function runAiSmartSchedule() {
+        if (state.readyTasks.length === 0) { showToast('Add tasks in Ready Tasks first!'); return; }
+        state.aiBackup = { readyTasks: JSON.parse(JSON.stringify(state.readyTasks)), placed: JSON.parse(JSON.stringify(state.placed)) };
+
+        const tasksToPlace = [...state.readyTasks].sort((a, b) => (PRIORITY_META[b.priority]?.weight || 0) - (PRIORITY_META[a.priority]?.weight || 0));
+        const peakRanges = { early: [7, 11], afternoon: [12, 17], night: [18, 23] };
+        const [peakStart, peakEnd] = peakRanges[state.profile.peakWindow] || [18, 23];
+        const learnedWeights = getLearnedSlotWeights();
+
+        let placedCount = 0;
+        const remainingReady = [];
+        const dayLoadCounts = {};
+        DAYS.forEach(d => {
+          dayLoadCounts[d] = 0;
+          for (let h = START_HOUR; h < END_HOUR; h++) {
+            dayLoadCounts[d] += (state.placed[`${d}-${h}`] || []).length;
+          }
+        });
+
+        tasksToPlace.forEach(task => {
+          let best = null, bestScore = -Infinity, bestDay = null;
+          DAYS.forEach(day => {
+            for (let hour = START_HOUR; hour < END_HOUR; hour++) {
+              if (getSchoolBlockForHour(day, hour)) continue;
+              const slotKey = `${day}-${hour}`;
+              if (getSlotUsedMinutes(slotKey) + task.durationMins > 60) continue;
+
+              const inPeak = hour >= peakStart && hour < peakEnd;
+              let baseScore = task.priority === 'crucial' ? (inPeak ? 50 : -10) : (inPeak ? 25 : 10);
+
+              if (state.profile.pacing === 'spread') {
+                baseScore -= dayLoadCounts[day] * 6;
+              } else {
+                baseScore += dayLoadCounts[day] * 4;
+              }
+
+              const qWeight = learnedWeights[hour] || 1.0;
+              const finalScore = baseScore * qWeight;
+
+              if (finalScore > bestScore) {
+                bestScore = finalScore;
+                best = slotKey;
+                bestDay = day;
+              }
+            }
+          });
+
+          if (best) {
+            if (!state.placed[best]) state.placed[best] = [];
+            state.placed[best].push(task);
+            dayLoadCounts[bestDay]++;
+            placedCount++;
+          } else {
+            remainingReady.push(task);
+          }
+        });
+
+        state.readyTasks = remainingReady;
+        saveAll(); renderReadyTasks(); renderTimetable();
+
+        const banner = document.getElementById('aiBanner');
+        document.getElementById('aiBannerText').textContent = `Placed ${placedCount} task slice(s) using chronotype peak windows, learned Q-weights, and ${state.profile.pacing} pacing.`;
+        banner.classList.remove('hidden');
+        document.getElementById('undoAiBtn').classList.remove('hidden');
+      }
+
+      function exportTimetablePng() {
+        const canvas = document.createElement('canvas');
+        const scale = 2;
+        const width = 1280, headerHeight = 96, colHeaderHeight = 42, rowHeight = 52, totalRows = END_HOUR - START_HOUR;
+        canvas.width = width * scale;
+        canvas.height = (headerHeight + colHeaderHeight + totalRows * rowHeight + 36) * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, width, canvas.height);
+        ctx.fillStyle = '#0F172A'; ctx.font = '800 24px Inter, sans-serif'; ctx.fillText('QuickTask AI Timetable', 32, 44);
+
+        const gridLeft = 32, gridTop = headerHeight, timeColW = 76, dayColW = (width - gridLeft * 2 - timeColW) / 7;
+        ctx.fillStyle = '#F8FAFC'; ctx.fillRect(gridLeft, gridTop, width - gridLeft * 2, colHeaderHeight);
+        ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(gridLeft, gridTop, width - gridLeft * 2, colHeaderHeight + totalRows * rowHeight);
+
+        ctx.fillStyle = '#475569'; ctx.font = '700 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TIME', gridLeft + timeColW / 2, gridTop + 26);
+        DAYS.forEach((d, idx) => {
+          const x = gridLeft + timeColW + idx * dayColW;
+          ctx.beginPath(); ctx.moveTo(x, gridTop); ctx.lineTo(x, gridTop + colHeaderHeight + totalRows * rowHeight); ctx.stroke();
+          ctx.fillStyle = '#0F172A'; ctx.fillText(DAY_FULL[d].toUpperCase(), x + dayColW / 2, gridTop + 26);
+        });
+
+        for (let r = 0; r < totalRows; r++) {
+          const hour = START_HOUR + r, y = gridTop + colHeaderHeight + r * rowHeight;
+          ctx.strokeStyle = '#E2E8F0'; ctx.beginPath(); ctx.moveTo(gridLeft, y); ctx.lineTo(width - gridLeft, y); ctx.stroke();
+          ctx.fillStyle = '#64748B'; ctx.font = '600 11px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(formatHour(hour), gridLeft + timeColW - 12, y + 30);
+
+          DAYS.forEach((day, dIdx) => {
+            const x = gridLeft + timeColW + dIdx * dayColW, slotKey = `${day}-${hour}`;
+            const sb = getSchoolBlockForHour(day, hour);
+            if (sb) {
+              ctx.fillStyle = sb.color || '#E2E8F0';
+              ctx.fillRect(x + 1, y + 1, dayColW - 2, rowHeight - 2);
+              if (hour === sb.start) {
+                ctx.fillStyle = getContrastTextColor(sb.color || '#E2E8F0'); ctx.font = '700 11px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(sb.name || 'School Block', x + dayColW / 2, y + 30);
+              }
+            } else {
+              (state.placed[slotKey] || []).forEach((t, tIdx) => {
+                const ty = y + 3 + tIdx * 23, tx = x + 3, tw = dayColW - 6;
+                ctx.fillStyle = t.bgColor; roundRect(ctx, tx, ty, tw, 20, 4); ctx.fill();
+                ctx.fillStyle = getContrastTextColor(t.bgColor); ctx.font = '700 10px Inter, sans-serif'; ctx.textAlign = 'left';
+                ctx.fillText(`${t.completed ? '✓ ' : ''}${t.title}`, tx + 8, ty + 14);
+              });
+            }
+          });
+        }
+
+        const link = document.createElement('a');
+        link.download = 'QuickTask-AI-Timetable.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Timetable exported as PNG!');
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y, x + r, y); ctx.closePath();
+      }
+
+      // =========================================================================
+      // INTERACTIVE EPISODIC MEMORY WEB — OVERLAP-FREE COLLISION FORCE LAYOUT
+      // =========================================================================
+      const MEMORY_DRAG_SENSITIVITY = 0.45;
+      let memoryCanvasAnimId = null;
+      let canvasZoom = 1.0;
+      let canvasPanX = 0;
+      let canvasPanY = 0;
+      let isPanning = false;
+      let draggedMemoryNode = null;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      let canvasEventsBound = false;
+
+      function initMemoryGraphCanvas() {
+        const canvas = document.getElementById('memoryCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('canvasTooltip');
+
+        function resize() {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return;
+          canvas.width = rect.width * window.devicePixelRatio;
+          canvas.height = rect.height * window.devicePixelRatio;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        resize();
+
+        let hoveredNode = null;
+
+        if (!canvasEventsBound) {
+          canvasEventsBound = true;
+          window.addEventListener('resize', resize);
+
+          canvas.addEventListener('mousedown', (e) => {
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+
+            const rect = canvas.getBoundingClientRect();
+            const mx = (e.clientX - rect.left - rect.width / 2 - canvasPanX) / canvasZoom;
+            const my = (e.clientY - rect.top - rect.height / 2 - canvasPanY) / canvasZoom;
+
+            let hitNode = null;
+            for (const id in memoryGraph.nodes) {
+              const n = memoryGraph.nodes[id];
+              const dx = n.x - mx;
+              const dy = n.y - my;
+              const nodeRadius = Math.min(22, 10 + n.val * 0.25);
+              if (Math.sqrt(dx * dx + dy * dy) < nodeRadius + 6) {
+                hitNode = n;
+                break;
+              }
+            }
+
+            if (hitNode) {
+              draggedMemoryNode = hitNode;
+              canvas.style.cursor = 'grabbing';
+            } else {
+              isPanning = true;
+              canvas.style.cursor = 'grabbing';
+            }
+          });
+
+          window.addEventListener('mouseup', () => {
+            if (draggedMemoryNode) {
+              memoryGraph.save();
+            }
+            draggedMemoryNode = null;
+            isPanning = false;
+            canvas.style.cursor = hoveredNode ? 'pointer' : 'grab';
+          });
+
+          canvas.addEventListener('mousemove', (e) => {
+            const dxScreen = e.clientX - lastPointerX;
+            const dyScreen = e.clientY - lastPointerY;
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+
+            if (draggedMemoryNode) {
+              draggedMemoryNode.x += (dxScreen / canvasZoom) * MEMORY_DRAG_SENSITIVITY;
+              draggedMemoryNode.y += (dyScreen / canvasZoom) * MEMORY_DRAG_SENSITIVITY;
+              draggedMemoryNode.vx = (dxScreen / canvasZoom) * 0.3;
+              draggedMemoryNode.vy = (dyScreen / canvasZoom) * 0.3;
+              return;
+            }
+
+            if (isPanning) {
+              canvasPanX += dxScreen * MEMORY_DRAG_SENSITIVITY;
+              canvasPanY += dyScreen * MEMORY_DRAG_SENSITIVITY;
+              return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const mx = (e.clientX - rect.left - rect.width / 2 - canvasPanX) / canvasZoom;
+            const my = (e.clientY - rect.top - rect.height / 2 - canvasPanY) / canvasZoom;
+            hoveredNode = null;
+
+            for (const id in memoryGraph.nodes) {
+              const n = memoryGraph.nodes[id];
+              const dx = n.x - mx;
+              const dy = n.y - my;
+              const nodeRadius = Math.min(22, 10 + n.val * 0.25);
+              if (Math.sqrt(dx * dx + dy * dy) < nodeRadius + 6) {
+                hoveredNode = n;
+                break;
+              }
+            }
+
+            if (hoveredNode) {
+              const roleLabel = hoveredNode.ring === 0 ? 'Core Subject Hub' : hoveredNode.ring === 1 ? 'Task Episode' : 'Action Slice';
+              tooltip.textContent = `${roleLabel}: "${hoveredNode.label}" (Weight: ${hoveredNode.val})`;
+              tooltip.classList.remove('hidden');
+              canvas.style.cursor = 'pointer';
+            } else {
+              tooltip.classList.add('hidden');
+              canvas.style.cursor = isPanning ? 'grabbing' : 'grab';
+            }
+          });
+
+          canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+            canvasZoom = Math.max(0.4, Math.min(3.0, canvasZoom * zoomFactor));
+            const zoomResetEl = document.getElementById('zoomResetBtn');
+            if (zoomResetEl) zoomResetEl.textContent = `${Math.round(canvasZoom * 100)}%`;
+          }, { passive: false });
+        }
+
+        function stepSpringPhysics() {
+          const nodes = Object.values(memoryGraph.nodes);
+          const count0 = nodes.filter(n => n.ring === 0).length || 1;
+          const count1 = nodes.filter(n => n.ring === 1).length || 1;
+          const count2 = nodes.filter(n => n.ring === 2).length || 1;
+
+          const ringRadii = {
+            0: Math.max(60, count0 * 18),
+            1: Math.max(150, count1 * 26),
+            2: Math.max(260, count2 * 32)
+          };
+
+          // 1. Spring forces along edges
+          for (const key in memoryGraph.edges) {
+            const edge = memoryGraph.edges[key];
+            const src = memoryGraph.nodes[edge.source];
+            const tgt = memoryGraph.nodes[edge.target];
+            if (src && tgt) {
+              const dx = tgt.x - src.x;
+              const dy = tgt.y - src.y;
+              const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+              const restDist = 80;
+              const springK = 0.03;
+              const force = (dist - restDist) * springK;
+              const fx = (dx / dist) * force;
+              const fy = (dy / dist) * force;
+
+              if (src !== draggedMemoryNode) { src.vx += fx; src.vy += fy; }
+              if (tgt !== draggedMemoryNode) { tgt.vx -= fx; tgt.vy -= fy; }
+            }
+          }
+
+          // 2. Pairwise Repulsion & Strict Collision Resolution (Prevents Overlapping)
+          for (let i = 0; i < nodes.length; i++) {
+            for (let j = i + 1; j < nodes.length; j++) {
+              const n1 = nodes[i];
+              const n2 = nodes[j];
+              const dx = n2.x - n1.x;
+              const dy = n2.y - n1.y;
+              const dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+              
+              const r1 = Math.min(22, 10 + n1.val * 0.25);
+              const r2 = Math.min(22, 10 + n2.val * 0.25);
+              const minAllowedDist = r1 + r2 + 28; // Extra padding buffer to keep label spaces clear
+
+              if (dist < minAllowedDist) {
+                const overlap = minAllowedDist - dist;
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const push = overlap * 0.5;
+
+                if (n1 !== draggedMemoryNode) {
+                  n1.x -= nx * push;
+                  n1.y -= ny * push;
+                }
+                if (n2 !== draggedMemoryNode) {
+                  n2.x += nx * push;
+                  n2.y += ny * push;
+                }
+              }
+            }
+          }
+
+          // 3. Ring anchor pull & damping
+          nodes.forEach(n => {
+            if (n !== draggedMemoryNode) {
+              const rTarget = ringRadii[n.ring] || 150;
+              const currentDist = Math.sqrt(n.x * n.x + n.y * n.y) || 1;
+              const pull = (rTarget - currentDist) * 0.015;
+              n.vx += (n.x / currentDist) * pull;
+              n.vy += (n.y / currentDist) * pull;
+
+              n.vx *= 0.80; // Damping
+              n.vy *= 0.80;
+              n.x += n.vx;
+              n.y += n.vy;
+            }
+          });
+        }
+
+        function render() {
+          const rect = canvas.getBoundingClientRect();
+          const w = rect.width;
+          const h = rect.height;
+          ctx.clearRect(0, 0, w, h);
+
+          stepSpringPhysics();
+
+          ctx.save();
+          ctx.translate(w / 2 + canvasPanX, h / 2 + canvasPanY);
+          ctx.scale(canvasZoom, canvasZoom);
+
+          [65, 150, 260].forEach(radius => {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.lineWidth = 1 / canvasZoom;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          });
+
+          ctx.lineWidth = 1.6 / canvasZoom;
+          for (const key in memoryGraph.edges) {
+            const edge = memoryGraph.edges[key];
+            const src = memoryGraph.nodes[edge.source];
+            const tgt = memoryGraph.nodes[edge.target];
+            if (src && tgt) {
+              ctx.strokeStyle = 'rgba(59, 130, 246, 0.5)';
+              ctx.beginPath();
+              ctx.moveTo(src.x, src.y);
+              ctx.lineTo(tgt.x, tgt.y);
+              ctx.stroke();
+            }
+          }
+
+          const nodesArr = Object.values(memoryGraph.nodes);
+          nodesArr.forEach(n => {
+            const nodeRadius = Math.min(22, 10 + n.val * 0.25);
+            ctx.fillStyle = (n === hoveredNode || n === draggedMemoryNode) ? '#60A5FA' : n.group === 'domain' ? '#3B82F6' : n.group === 'subject' ? '#10B981' : '#F59E0B';
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, nodeRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2 / canvasZoom;
+            ctx.stroke();
+
+            ctx.fillStyle = '#F1F5F9';
+            ctx.font = `600 ${Math.max(10, 11 / Math.sqrt(canvasZoom))}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(n.label, n.x, n.y - (nodeRadius + 6));
+          });
+
+          ctx.restore();
+          memoryCanvasAnimId = requestAnimationFrame(render);
+        }
+        if (memoryCanvasAnimId) cancelAnimationFrame(memoryCanvasAnimId);
+        render();
+      }
+
+      function openSettingsModal(tab = 'profile') {
+        const modal = document.getElementById('settingsModal');
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+        switchSettingsTab(tab);
+        syncProfileSelectionUI();
+        renderSubjectTaxonomyList();
+        populateSchoolHourDropdowns();
+        renderSchoolBlocksList();
+        updateMotivationStats();
+        if (tab === 'memoryWeb') {
+          setTimeout(initMemoryGraphCanvas, 50);
+        }
+      }
+
+      function closeSettingsModal() {
+        document.getElementById('settingsModal').classList.add('hidden');
+        document.getElementById('settingsModal').classList.remove('flex');
+        if (memoryCanvasAnimId) cancelAnimationFrame(memoryCanvasAnimId);
+      }
+
+      function switchSettingsTab(tab) {
+        if (memoryCanvasAnimId) cancelAnimationFrame(memoryCanvasAnimId);
+        const tabProf = document.getElementById('tabProfileBtn');
+        const tabSch = document.getElementById('tabSchoolBtn');
+        const tabProg = document.getElementById('tabProgressBtn');
+        const tabMem = document.getElementById('tabMemoryWebBtn');
+        const panelProf = document.getElementById('panelProfile');
+        const panelSch = document.getElementById('panelSchool');
+        const panelProg = document.getElementById('panelProgress');
+        const panelMem = document.getElementById('panelMemoryWeb');
+        const nextBtn = document.getElementById('nextTabBtn');
+
+        const inactiveCls = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap';
+        const activeCls = 'pb-2.5 text-sm font-bold border-b-2 border-blue-600 text-blue-600 cursor-pointer whitespace-nowrap';
+
+        tabProf.className = inactiveCls;
+        tabSch.className = inactiveCls;
+        tabProg.className = inactiveCls;
+        tabMem.className = inactiveCls;
+        panelProf.classList.add('hidden');
+        panelSch.classList.add('hidden');
+        panelProg.classList.add('hidden');
+        panelMem.classList.add('hidden');
+
+        if (tab === 'profile') {
+          tabProf.className = activeCls;
+          panelProf.classList.remove('hidden');
+          nextBtn.textContent = 'Next: School Hours →';
+        } else if (tab === 'school') {
+          tabSch.className = activeCls;
+          panelSch.classList.remove('hidden');
+          nextBtn.textContent = 'Next: Progress & Completion →';
+        } else if (tab === 'progress') {
+          tabProg.className = activeCls;
+          panelProg.classList.remove('hidden');
+          nextBtn.textContent = 'Next: Episodic Memory Web →';
+          updateMotivationStats();
+        } else {
+          tabMem.className = activeCls;
+          panelMem.classList.remove('hidden');
+          nextBtn.textContent = 'Back to Profile →';
+          updateMotivationStats();
+          setTimeout(initMemoryGraphCanvas, 50);
+        }
+      }
+
+      function syncProfileSelectionUI() {
+        document.querySelectorAll('.profile-opt-peak').forEach(btn => {
+          btn.className = `profile-opt-peak p-3 rounded-xl border text-left transition cursor-pointer ${btn.dataset.value === state.profile.peakWindow ? 'bg-blue-50 border-blue-600 text-blue-950 ring-1 ring-blue-600' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`;
+        });
+        document.querySelectorAll('.profile-opt-pacing').forEach(btn => {
+          btn.className = `profile-opt-pacing p-3 rounded-xl border text-left transition cursor-pointer ${btn.dataset.value === state.profile.pacing ? 'bg-blue-50 border-blue-600 text-blue-950 ring-1 ring-blue-600' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`;
+        });
+      }
+
+      function renderSubjectTaxonomyList() {
+        const container = document.getElementById('subjectTaxonomyList');
+        container.innerHTML = '';
+        const allSubs = getAllSubjects();
+
+        // Ensure state.profile.taxonomy has entries for all current subjects
+        allSubs.forEach(subj => {
+          if (!state.profile.taxonomy.some(t => t.name === subj)) {
+            state.profile.taxonomy.push({ id: `tax_${subj.toLowerCase().replace(/[^a-z0-9]/g, '_')}`, name: subj, weight: 'High' });
+          }
+        });
+
+        state.profile.taxonomy.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200';
+          
+          let removeBtnHtml = '';
+          if (customSubjects.includes(item.name)) {
+            removeBtnHtml = `<button type="button" class="text-rose-500 hover:text-rose-700 font-bold text-xs ml-2 cursor-pointer" onclick="window.removeCustomSubject('${escapeAttr(item.name)}')">Remove</button>`;
+          }
+
+          row.innerHTML = `
+            <div class="flex items-center gap-1 min-w-0 flex-1">
+              <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.name)}</span>
+              ${removeBtnHtml}
+            </div>
+            <select class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-blue-600 outline-none cursor-pointer">
+              <option value="High" ${item.weight === 'High' ? 'selected' : ''}>Crucial / High Load</option>
+              <option value="Medium" ${item.weight === 'Medium' ? 'selected' : ''}>Important / Medium</option>
+              <option value="Low Load" ${item.weight === 'Low Load' ? 'selected' : ''}>Low Load</option>
+            </select>
+          `;
+          row.querySelector('select').addEventListener('change', (e) => {
+            item.weight = e.target.value;
+          });
+          container.appendChild(row);
+        });
+      }
+
+      window.removeCustomSubject = function(subjName) {
+        customSubjects = customSubjects.filter(s => s !== subjName);
+        state.profile.taxonomy = state.profile.taxonomy.filter(t => t.name !== subjName);
+        saveAll();
+        renderSubjectTaxonomyList();
+        populateSchoolHourDropdowns();
+        showToast(`Removed custom subject "${subjName}"`);
+      };
+
+      function populateSchoolHourDropdowns() {
+        const startSel = document.getElementById('schoolStartSelect');
+        const endSel = document.getElementById('schoolEndSelect');
+        if (startSel && startSel.options.length === 0) {
+          for (let h = START_HOUR; h < END_HOUR; h++) {
+            const opt = document.createElement('option');
+            opt.value = h;
+            opt.textContent = formatHour(h);
+            if (h === 8) opt.selected = true;
+            startSel.appendChild(opt);
+          }
+          for (let h = START_HOUR + 1; h <= END_HOUR; h++) {
+            const opt = document.createElement('option');
+            opt.value = h;
+            opt.textContent = formatHour(h);
+            if (h === 15) opt.selected = true;
+            endSel.appendChild(opt);
+          }
+        }
+
+        const subjSel = document.getElementById('schoolSubjectSelect');
+        const editSubjSel = document.getElementById('editSchoolSubjectSelect');
+        const allSubs = getAllSubjects();
+        const optionsHtml = `<option value="School Block">School Block (Default)</option>` +
+          allSubs.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+
+        if (subjSel) subjSel.innerHTML = optionsHtml;
+        if (editSubjSel) editSubjSel.innerHTML = optionsHtml;
+      }
+
+      function renderSchoolBlocksList() {
+        const list = document.getElementById('schoolBlocksList');
+        if (state.schoolBlocks.length === 0) {
+          list.innerHTML = `<div class="text-xs text-slate-400 italic py-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">No school hours configured yet. Use the form above or click "⚡ Mon–Fri (08:00–15:00)".</div>`;
+          return;
+        }
+        list.innerHTML = '';
+        state.schoolBlocks.forEach(b => {
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs hover:border-blue-300 transition cursor-pointer';
+          item.innerHTML = `
+            <div class="flex items-center gap-2.5 flex-1 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-md shrink-0 border border-black/10" style="background-color: ${b.color || '#E2E8F0'};"></span>
+              <span class="font-bold text-slate-800 w-20 shrink-0">${DAY_FULL[b.day]}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700 shrink-0">${formatHour(b.start)} – ${formatHour(b.end)}</span>
+              <span class="font-bold text-blue-700 task-text-wrap">${escapeHtml(b.name || 'School Block')}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" class="text-blue-600 hover:underline font-bold px-1.5 py-0.5">Edit</button>
+              <button type="button" class="text-rose-500 font-bold px-1.5 py-0.5">Remove</button>
+            </div>
+          `;
+          item.querySelector('.text-blue-600').addEventListener('click', (e) => { e.stopPropagation(); openEditSchoolModal(b.id); });
+          item.querySelector('.text-rose-500').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.schoolBlocks = state.schoolBlocks.filter(x => x.id !== b.id);
+            saveAll(); renderSchoolBlocksList(); renderTimetable();
+            showToast('Removed school block');
+          });
+          item.addEventListener('click', () => openEditSchoolModal(b.id));
+          list.appendChild(item);
+        });
+      }
+
+      function openEditSchoolModal(blockId) {
+        state.editingBlockId = blockId;
+        const b = state.schoolBlocks.find(x => x.id === blockId);
+        if (!b) return;
+        const rangeLbl = document.getElementById('editSchoolRangeLabel');
+        if (rangeLbl) rangeLbl.textContent = `${DAY_FULL[b.day]} • ${formatHour(b.start)} – ${formatHour(b.end)}`;
+
+        const sel = document.getElementById('editSchoolSubjectSelect');
+        const allSubs = ['School Block', ...getAllSubjects()];
+        sel.value = allSubs.includes(b.name) ? b.name : 'School Block';
+
+        const sw = document.getElementById('editSchoolSwatches'); sw.innerHTML = '';
+        ['#E2E8F0', '#DBEAFE', '#D1FAE5', '#FEF3C7', '#FCE7F3', '#EDE9FE', '#FFEDD5', '#CCFBF1', '#E0E7FF'].forEach(hex => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-8 h-8 rounded-lg border-2 cursor-pointer ${b.color === hex ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-300'}`;
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => { b.color = hex; openEditSchoolModal(blockId); });
+          sw.appendChild(btn);
+        });
+        document.getElementById('editSchoolHexLabel').textContent = b.color || '#E2E8F0';
+        document.getElementById('editSchoolModal').classList.remove('hidden'); document.getElementById('editSchoolModal').classList.add('flex');
+      }
+
+      function openWizard() {
+        wizard = {
+          step: 1,
+          title: '',
+          detectedDomain: DEFAULT_CORE_SUBJECTS[0],
+          totalMins: 60,
+          priority: 'crucial',
+          bgColor: '#2563EB',
+          slicesCount: 2
+        };
+        document.getElementById('wizTaskName').value = '';
+        document.getElementById('wizAiConfidenceBadge').textContent = 'Awaiting input...';
+        document.getElementById('wizAiPredictionDetail').textContent = 'Type a task title above—the Multinomial Naive Bayes classifier calculates posterior probabilities P(Subject | Tokens) across available subjects.';
+        document.getElementById('wizAiPosteriorTable').classList.add('hidden');
+        document.getElementById('wizardModal').classList.remove('hidden');
+        document.getElementById('wizardModal').classList.add('flex');
+        renderWizardStep();
+      }
+
+      function closeWizard() {
+        document.getElementById('wizardModal').classList.add('hidden');
+        document.getElementById('wizardModal').classList.remove('flex');
+      }
+
+      function renderWizardStep() {
+        document.getElementById('wizardStepLabel').textContent = `Step ${wizard.step} of 5`;
+        document.getElementById('wizardProgressBar').style.width = `${wizard.step * 20}%`;
+        for (let s = 1; s <= 5; s++) document.getElementById(`wizStep${s}`).classList.toggle('hidden', s !== wizard.step);
+
+        if (wizard.step === 2) {
+          document.querySelectorAll('.wiz-dur-btn').forEach(btn => {
+            btn.className = `wiz-dur-btn py-3 px-2 rounded-xl border font-bold text-sm cursor-pointer transition ${Number(btn.dataset.mins) === wizard.totalMins ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}`;
+          });
+        } else if (wizard.step === 3) {
+          document.getElementById('wizStep3AiHint').textContent = `AI Detected: ${wizard.detectedDomain} → ${PRIORITY_META[wizard.priority].label}`;
+          document.querySelectorAll('.wiz-prio-btn').forEach(btn => {
+            btn.className = `wiz-prio-btn w-full p-3.5 rounded-xl border text-left flex items-center justify-between cursor-pointer transition ${btn.dataset.priority === wizard.priority ? 'bg-blue-50 border-blue-600 ring-1 ring-blue-600' : 'bg-white border-slate-200'}`;
+          });
+        } else if (wizard.step === 4) {
+          document.getElementById('wizColorPreview').style.backgroundColor = wizard.bgColor;
+          document.getElementById('wizColorPreview').style.color = getContrastTextColor(wizard.bgColor);
+          document.getElementById('wizPreviewTitle').textContent = wizard.title || 'Task';
+          document.getElementById('wizPreviewDur').textContent = formatDuration(wizard.totalMins);
+          document.getElementById('wizHexLabel').textContent = wizard.bgColor;
+        } else if (wizard.step === 5) {
+          document.querySelectorAll('.wiz-slice-btn').forEach(btn => {
+            btn.className = `wiz-slice-btn w-8 h-8 rounded-lg border font-bold text-xs cursor-pointer ${Number(btn.dataset.slices) === wizard.slicesCount ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'}`;
+          });
+          const aiSlices = generateActionableSlices(wizard.title, wizard.detectedDomain, wizard.slicesCount);
+          const container = document.getElementById('wizSlicesInputs');
+          container.innerHTML = '';
+          aiSlices.forEach((sliceTitle, i) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2';
+            row.innerHTML = `<span class="text-xs font-bold text-blue-600 w-6">#${i + 1}</span><input type="text" value="${escapeAttr(sliceTitle)}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:border-blue-600 outline-none" />`;
+            container.appendChild(row);
+          });
+        }
+      }
+
+      function finishWizard() {
+        const created = [];
+        const inputs = document.querySelectorAll('#wizSlicesInputs input');
+        const sliceDur = Math.max(15, Math.round(wizard.totalMins / inputs.length));
+        const stepTitles = [];
+        inputs.forEach(inp => stepTitles.push(inp.value.trim()));
+
+        if (wizard.title) {
+          taskAI.train(wizard.title, wizard.detectedDomain, 1);
+          memoryGraph.ingestTask(wizard.title, wizard.detectedDomain, stepTitles);
+        }
+
+        inputs.forEach(inp => {
+          created.push({
+            id: uid('task'),
+            title: inp.value.trim() || wizard.title,
+            parentTitle: wizard.title,
+            domain: wizard.detectedDomain,
+            durationMins: sliceDur,
+            priority: wizard.priority,
+            bgColor: wizard.bgColor,
+            completed: false
+          });
+        });
+        state.readyTasks.push(...created);
+        saveAll();
+        renderReadyTasks();
+        closeWizard();
+        showToast(`🕸️ Added "${wizard.title}" (${wizard.detectedDomain}) & linked in Memory Web!`);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function escapeAttr(str) { return escapeHtml(str).replace(/'/g, '&#39;'); }
+
+      function bindEvents() {
+        document.getElementById('openWizardBtn').addEventListener('click', openWizard);
+        document.getElementById('aiScheduleBtn').addEventListener('click', runAiSmartSchedule);
+        document.getElementById('undoAiBtn').addEventListener('click', () => {
+          if (!state.aiBackup) return;
+          state.readyTasks = state.aiBackup.readyTasks; state.placed = state.aiBackup.placed; state.aiBackup = null;
+          document.getElementById('undoAiBtn').classList.add('hidden'); document.getElementById('aiBanner').classList.add('hidden');
+          saveAll(); renderReadyTasks(); renderTimetable(); showToast('Reverted AI schedule');
+        });
+        document.getElementById('closeAiBannerBtn').addEventListener('click', () => document.getElementById('aiBanner').classList.add('hidden'));
+        document.getElementById('openSettingsBtn').addEventListener('click', () => openSettingsModal('profile'));
+        document.getElementById('headerStatsBtn').addEventListener('click', () => openSettingsModal('progress'));
+        document.getElementById('headerProgressBtn').addEventListener('click', () => openSettingsModal('progress'));
+        document.getElementById('headerMemoryWebBtn').addEventListener('click', () => openSettingsModal('memoryWeb'));
+        document.getElementById('exportPngBtn').addEventListener('click', exportTimetablePng);
+
+        document.getElementById('resetAiMemoryBtn').addEventListener('click', () => {
+          resetLearnedSlotWeights();
+          updateMotivationStats();
+          showToast('Reset reinforcement Q-table weights to 1.00x');
+        });
+
+        document.getElementById('resetMemoryGraphBtn').addEventListener('click', () => {
+          memoryGraph.clear();
+          canvasZoom = 1.0;
+          canvasPanX = 0;
+          canvasPanY = 0;
+          const zoomResetEl = document.getElementById('zoomResetBtn');
+          if (zoomResetEl) zoomResetEl.textContent = '100%';
+          updateMotivationStats();
+          showToast('Reset Memory Web to the default subject hubs');
+        });
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+          canvasZoom = Math.min(3.0, canvasZoom * 1.2);
+          const zoomResetEl = document.getElementById('zoomResetBtn');
+          if (zoomResetEl) zoomResetEl.textContent = `${Math.round(canvasZoom * 100)}%`;
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+          canvasZoom = Math.max(0.4, canvasZoom / 1.2);
+          const zoomResetEl = document.getElementById('zoomResetBtn');
+          if (zoomResetEl) zoomResetEl.textContent = `${Math.round(canvasZoom * 100)}%`;
+        });
+        document.getElementById('zoomResetBtn').addEventListener('click', () => {
+          canvasZoom = 1.0;
+          canvasPanX = 0;
+          canvasPanY = 0;
+          const zoomResetEl = document.getElementById('zoomResetBtn');
+          if (zoomResetEl) zoomResetEl.textContent = '100%';
+        });
+
+        document.getElementById('clearReadyBtn').addEventListener('click', () => { state.readyTasks = []; saveAll(); renderReadyTasks(); });
+        document.getElementById('clearTimetableBtn').addEventListener('click', () => {
+          Object.values(state.placed).forEach(arr => state.readyTasks.push(...arr));
+          state.placed = {}; saveAll(); renderReadyTasks(); renderTimetable();
+        });
+
+        document.getElementById('closeSettingsX').addEventListener('click', closeSettingsModal);
+        document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+          saveAll();
+          localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
+          closeSettingsModal();
+          showToast('Settings & profile saved!');
+        });
+        document.getElementById('tabProfileBtn').addEventListener('click', () => switchSettingsTab('profile'));
+        document.getElementById('tabSchoolBtn').addEventListener('click', () => switchSettingsTab('school'));
+        document.getElementById('tabProgressBtn').addEventListener('click', () => switchSettingsTab('progress'));
+        document.getElementById('tabMemoryWebBtn').addEventListener('click', () => switchSettingsTab('memoryWeb'));
+
+        document.getElementById('nextTabBtn').addEventListener('click', () => {
+          if (!document.getElementById('panelProfile').classList.contains('hidden')) switchSettingsTab('school');
+          else if (!document.getElementById('panelSchool').classList.contains('hidden')) switchSettingsTab('progress');
+          else if (!document.getElementById('panelProgress').classList.contains('hidden')) switchSettingsTab('memoryWeb');
+          else switchSettingsTab('profile');
+        });
+
+        document.getElementById('closeEditSchoolX').addEventListener('click', () => document.getElementById('editSchoolModal').classList.add('hidden'));
+        document.getElementById('cancelEditSchoolBtn').addEventListener('click', () => document.getElementById('editSchoolModal').classList.add('hidden'));
+        document.getElementById('deleteBlockBtn').addEventListener('click', () => {
+          state.schoolBlocks = state.schoolBlocks.filter(x => x.id !== state.editingBlockId);
+          saveAll(); renderTimetable(); renderSchoolBlocksList();
+          document.getElementById('editSchoolModal').classList.add('hidden');
+          showToast('School block deleted');
+        });
+        document.getElementById('saveEditSchoolBtn').addEventListener('click', () => {
+          const b = state.schoolBlocks.find(x => x.id === state.editingBlockId);
+          if (b) {
+            b.name = document.getElementById('editSchoolSubjectSelect').value;
+            if (!b.color) b.color = SUBJECT_COLORS[b.name] || '#E2E8F0';
+          }
+          saveAll(); renderTimetable(); renderSchoolBlocksList();
+          document.getElementById('editSchoolModal').classList.add('hidden');
+          showToast('School block updated');
+        });
+        document.getElementById('editSchoolHueSlider').addEventListener('input', (e) => {
+          const b = state.schoolBlocks.find(x => x.id === state.editingBlockId);
+          if (b) {
+            b.color = hslToHex(Number(e.target.value), 78, 85);
+            document.getElementById('editSchoolHexLabel').textContent = b.color;
+          }
+        });
+
+        document.querySelectorAll('.profile-opt-peak').forEach(btn => btn.addEventListener('click', () => { state.profile.peakWindow = btn.dataset.value; syncProfileSelectionUI(); }));
+        document.querySelectorAll('.profile-opt-pacing').forEach(btn => btn.addEventListener('click', () => { state.profile.pacing = btn.dataset.value; syncProfileSelectionUI(); }));
+
+        document.getElementById('addCustomSubjectBtn').addEventListener('click', () => {
+          const inp = document.getElementById('newCustomSubjectInput');
+          const val = inp.value.trim();
+          if (!val) { showToast('Enter a subject name'); return; }
+          if (getAllSubjects().includes(val)) { showToast('Subject already exists'); return; }
+
+          customSubjects.push(val);
+          state.profile.taxonomy.push({ id: `tax_${val.toLowerCase().replace(/[^a-z0-9]/g, '_')}`, name: val, weight: 'High' });
+          memoryGraph.addConcept(val, 'domain', 0);
+          memoryGraph.recalculatePositions();
+          memoryGraph.save();
+          taskAI.train(val, val, 10);
+
+          inp.value = '';
+          saveAll();
+          renderSubjectTaxonomyList();
+          populateSchoolHourDropdowns();
+          showToast(`Added custom subject: ${val}`);
+        });
+
+        document.getElementById('addSchoolBlockBtn').addEventListener('click', () => {
+          const day = document.getElementById('schoolDaySelect').value;
+          const start = Number(document.getElementById('schoolStartSelect').value);
+          const end = Number(document.getElementById('schoolEndSelect').value);
+          const name = document.getElementById('schoolSubjectSelect').value;
+
+          if (end <= start) {
+            showToast('End hour must be after start hour!');
+            return;
+          }
+
+          const color = SUBJECT_COLORS[name] || '#E2E8F0';
+          state.schoolBlocks.push({ id: uid('sb'), day, start, end, name, color });
+          saveAll(); renderSchoolBlocksList(); renderTimetable();
+          showToast(`Added ${name} (${DAY_FULL[day]} ${formatHour(start)}–${formatHour(end)})`);
+        });
+
+        document.getElementById('applyWeekdaySchoolBtn').addEventListener('click', () => {
+          const name = document.getElementById('schoolSubjectSelect').value;
+          const color = SUBJECT_COLORS[name] || '#E2E8F0';
+          ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].forEach(day => {
+            state.schoolBlocks = state.schoolBlocks.filter(b => b.day !== day);
+            state.schoolBlocks.push({ id: uid('sb'), day, start: 8, end: 15, name, color });
+          });
+          saveAll(); renderSchoolBlocksList(); renderTimetable();
+          showToast(`Set Mon–Fri (08:00–15:00) as ${name}`);
+        });
+
+        document.getElementById('mergeSchoolBtn').addEventListener('click', mergeAdjacentSchoolBlocks);
+        document.getElementById('clearSchoolBtn').addEventListener('click', () => {
+          state.schoolBlocks = []; saveAll(); renderSchoolBlocksList(); renderTimetable(); showToast('Cleared all school blocks');
+        });
+
+        document.getElementById('wizTaskName').addEventListener('input', (e) => {
+          const val = e.target.value.trim();
+          const badge = document.getElementById('wizAiConfidenceBadge');
+          const detail = document.getElementById('wizAiPredictionDetail');
+          const postTable = document.getElementById('wizAiPosteriorTable');
+
+          if (!val) {
+            badge.textContent = 'Awaiting input...';
+            detail.textContent = 'Type a task title above—the Multinomial Naive Bayes classifier calculates posterior probabilities P(Subject | Tokens) across available subjects.';
+            postTable.classList.add('hidden');
+            return;
+          }
+
+          const res = taskAI.predict(val);
+          wizard.detectedDomain = res.category;
+          wizard.priority = res.recommendedPriority;
+
+          badge.textContent = `${res.category} (${res.confidence}%)`;
+          const tokenNote = res.matchedTokens.length > 0
+            ? `Matched domain tokens: [${res.matchedTokens.join(', ')}].`
+            : 'Using Laplace-smoothed baseline priors.';
+          detail.textContent = `${tokenNote} Assigned "${PRIORITY_META[res.recommendedPriority].label}" priority.`;
+
+          postTable.innerHTML = '';
+          getAllSubjects().forEach(subj => {
+            const pct = res.posteriors[subj] || 0;
+            const isTop = subj === res.category;
+            const shortName = subj.length > 14 ? subj.split(' ')[0] : subj;
+            const pill = document.createElement('div');
+            pill.className = `px-2 py-1 rounded-lg border flex items-center justify-between ${isTop ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'bg-white text-slate-600 border-slate-200'}`;
+            pill.innerHTML = `<span>${escapeHtml(shortName)}</span><span>${pct}%</span>`;
+            pill.title = `${subj}: P(C|X) = ${pct}%`;
+            postTable.appendChild(pill);
+          });
+          postTable.classList.remove('hidden');
+        });
+
+        document.getElementById('closeWizardBtn').addEventListener('click', closeWizard);
+        document.getElementById('wizBackBtn').addEventListener('click', () => { if (wizard.step === 1) closeWizard(); else { wizard.step--; renderWizardStep(); } });
+        document.getElementById('wizNextBtn').addEventListener('click', () => {
+          if (wizard.step === 1) {
+            const val = document.getElementById('wizTaskName').value.trim();
+            if (!val) { showToast('Enter a task title'); return; }
+            wizard.title = val;
+            wizard.step = 2;
+            renderWizardStep();
+          } else if (wizard.step < 5) {
+            wizard.step++;
+            renderWizardStep();
+          } else {
+            finishWizard();
+          }
+        });
+
+        document.querySelectorAll('.wiz-dur-btn').forEach(btn => btn.addEventListener('click', () => {
+          wizard.totalMins = Number(btn.dataset.mins);
+          wizard.slicesCount = wizard.totalMins <= 45 ? 1 : wizard.totalMins <= 90 ? 2 : wizard.totalMins <= 150 ? 3 : 4;
+          renderWizardStep();
+        }));
+        document.querySelectorAll('.wiz-prio-btn').forEach(btn => btn.addEventListener('click', () => { wizard.priority = btn.dataset.priority; renderWizardStep(); }));
+        document.getElementById('wizHueSlider').addEventListener('input', (e) => { wizard.bgColor = hslToHex(Number(e.target.value), 78, 48); renderWizardStep(); });
+
+        const swWrap = document.getElementById('wizSwatches');
+        QUICK_SWATCHES.forEach(hex => {
+          const sw = document.createElement('button');
+          sw.type = 'button'; sw.className = 'w-7 h-7 rounded-lg border border-black/15 cursor-pointer'; sw.style.backgroundColor = hex;
+          sw.addEventListener('click', () => { wizard.bgColor = hex; renderWizardStep(); });
+          swWrap.appendChild(sw);
+        });
+
+        document.querySelectorAll('.wiz-slice-btn').forEach(btn => btn.addEventListener('click', () => { wizard.slicesCount = Number(btn.dataset.slices); renderWizardStep(); }));
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        loadAll();
+        bindEvents();
+        renderReadyTasks();
+        renderTimetable();
+        if (!localStorage.getItem(STORAGE_KEYS.ONBOARDED)) openSettingsModal('profile');
+      });
+    })();
+  </script>
+</body>
+</html>
